@@ -1,331 +1,657 @@
-from datetime import datetime, timedelta
-import json
-import os
-import time
-from typing import Any, Dict, List, Optional
-from FinMind.data import DataLoader
-import pandas as pd
-import requests
-import twstock
-
-# 追蹤標的清單（與互動儀表板一致）
-TICKERS = ["2330", "2454", "0050", "0056", "00929", "00878"]
-
-STOCK_NAMES = {
-    "2330": "台積電",
-    "2454": "聯發科",
-    "0050": "元大台灣50",
-    "0056": "元大高股息",
-    "00929": "復華台灣科技優息",
-    "00878": "國泰永續高股息",
-}
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_JSON_PATH = os.path.join(BASE_DIR, "data.json")
-
-
-def load_existing_data(path: str) -> List[Dict[str, Any]]:
-    """讀取既有 data.json；若不存在則回傳空清單"""
-    if not os.path.exists(path):
-        return []
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            content = json.load(f)
-            if isinstance(content, list):
-                return content
-            if isinstance(content, dict) and isinstance(content.get("records"), list):
-                return content["records"]
-    except Exception as exc:
-        print(f"[WARN] 讀取既有 {path} 失敗，將建立新清單：{exc}")
-    return []
-
-
-def save_data(path: str, records: List[Dict[str, Any]]) -> None:
-    """依交易日期排序後寫入 data.json"""
-    sorted_records = sorted(records, key=lambda x: x.get("date", ""))
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(sorted_records, f, ensure_ascii=False, indent=2)
-    print(f"[OK] 已更新 {path}（共 {len(sorted_records)} 筆交易日資料）")
-
-
-def get_latest_ticker_price(stock_id: str) -> Dict[str, Any]:
-    """使用 twstock 取得最近交易日收盤價與成交張數"""
-    stock = twstock.Stock(stock_id)
-    now = datetime.now()
-    prev = now - timedelta(days=12)
-    stock.fetch_from(prev.year, prev.month)
-
-    if not stock.data:
-        raise RuntimeError(f"twstock 查無 {stock_id} 資料")
-
-    today_str = now.strftime("%Y-%m-%d")
-    valid = [
-        d for d in stock.data
-        if d.date.strftime("%Y-%m-%d") <= today_str and d.close is not None
-    ]
-    latest = valid[-1] if valid else stock.data[-1]
-
-    trade_date = latest.date.strftime("%Y-%m-%d")
-    close_price = round(float(latest.close), 2)
-    volume_shares = int(latest.capacity or 0)
-    volume_lots = round(volume_shares / 1000, 2)
-
-    return {
-        "date": trade_date,
-        "close": close_price,
-        "volume_lots": volume_lots,
-        "volume_shares": volume_shares,
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台股盤後動態與籌碼互動儀表板</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b31;
+      --panel-2: #192440;
+      --text: #e6ecf8;
+      --muted: #93a4c3;
+      --border: rgba(148, 163, 184, 0.16);
+      --up: #ef4444;      /* 台股紅漲 */
+      --down: #22c55e;    /* 台股綠跌 */
+      --accent: #38bdf8;
+      --warn: #f59e0b;
     }
 
-
-def get_institutional_by_ticker(
-    dl: DataLoader, stock_id: str, trade_date: str
-) -> Dict[str, float]:
-    """使用 FinMind 取得指定標的與日期的三大法人買賣超（單位：張）"""
-    foreign_lots = 0.0
-    trust_lots = 0.0
-    dealer_lots = 0.0
-
-    try:
-        df = dl.taiwan_stock_institutional_investors_buy_sell(
-            stock_id=stock_id,
-            start_date=trade_date,
-            end_date=trade_date,
-        )
-        if df is not None and not df.empty:
-            for _, row in df.iterrows():
-                role = str(row.get("name", ""))
-                net_shares = float(row.get("buy", 0) or 0) - float(row.get("sell", 0) or 0)
-                net_lots = net_shares / 1000.0
-
-                if "Foreign" in role or "外資" in role:
-                    foreign_lots += net_lots
-                elif "Investment_Trust" in role or "投信" in role:
-                    trust_lots += net_lots
-                elif "Dealer" in role or "自營" in role:
-                    dealer_lots += net_lots
-    except Exception as exc:
-        print(f"[WARN] FinMind 三大法人查詢失敗 ({stock_id}, {trade_date})：{exc}")
-
-    foreign_r = round(foreign_lots, 2)
-    trust_r = round(trust_lots, 2)
-    dealer_r = round(dealer_lots, 2)
-    return {
-        "foreign_lots": foreign_r,
-        "trust_lots": trust_r,
-        "dealer_lots": dealer_r,
-        "total_lots": round(foreign_r + trust_r + dealer_r, 2),
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
     }
 
-
-def get_market_index_and_turnover(dl: DataLoader, trade_date: str) -> Dict[str, Optional[float]]:
-    """取得加權指數（TAIEX）收盤點位、漲跌與成交金額（億元）"""
-    close_val: Optional[float] = None
-    change_val: Optional[float] = None
-    turnover_yi: Optional[float] = None
-
-    # 1. 嘗試從 FinMind 取得大盤日線資料
-    try:
-        start_dt = (datetime.strptime(trade_date, "%Y-%m-%d") - timedelta(days=7)).strftime("%Y-%m-%d")
-        df = dl.taiwan_stock_daily(stock_id="TAIEX", start_date=start_dt, end_date=trade_date)
-        if df is not None and not df.empty:
-            df = df.sort_values("date")
-            latest_row = df.iloc[-1]
-            if str(latest_row.get("date")) == trade_date:
-                close_val = round(float(latest_row.get("close", 0)), 2)
-                if len(df) >= 2:
-                    prev_close = float(df.iloc[-2].get("close", close_val))
-                    change_val = round(close_val - prev_close, 2)
-                if "Trading_money" in latest_row and latest_row["Trading_money"]:
-                    turnover_yi = round(float(latest_row["Trading_money"]) / 1e8, 2)
-    except Exception as exc:
-        print(f"[WARN] FinMind TAIEX 查詢失敗：{exc}")
-
-    # 2. 補充 TWSE OpenAPI 大盤成交資訊（MI_INDEX）
-    if turnover_yi is None or close_val is None:
-        try:
-            resp = requests.get(
-                "https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX",
-                timeout=15,
-            )
-            if resp.status_code == 200:
-                payload = resp.json()
-                if isinstance(payload, list):
-                    for item in payload:
-                        idx_name = str(item.get("指數", "") or item.get("Index", ""))
-                        if "發行量加權股價指數" in idx_name or "TAIEX" in idx_name.upper():
-                            raw_close = str(item.get("收盤指數", "") or item.get("ClosingIndex", "")).replace(",", "")
-                            raw_chg = str(item.get("漲跌", "") or item.get("Change", "")).replace(",", "")
-                            if raw_close and close_val is None:
-                                close_val = round(float(raw_close), 2)
-                            if raw_chg and change_val is None:
-                                try:
-                                    change_val = round(float(raw_chg), 2)
-                                except ValueError:
-                                    pass
-        except Exception as exc:
-            print(f"[WARN] TWSE MI_INDEX 補充失敗：{exc}")
-
-    return {
-        "index_close": close_val,
-        "index_change": change_val,
-        "turnover_100m": turnover_yi,
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: linear-gradient(180deg, #090e1c 0%, var(--bg) 100%);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 20px;
     }
 
-
-def get_market_institutional_summary(dl: DataLoader, trade_date: str) -> Dict[str, Optional[float]]:
-    """取得集中市場三大法人買賣超金額（單位：億元）"""
-    foreign_yi: Optional[float] = None
-    trust_yi: Optional[float] = None
-    dealer_yi: Optional[float] = None
-
-    try:
-        df = dl.taiwan_stock_institutional_investors_total_buy_sell(
-            start_date=trade_date,
-            end_date=trade_date,
-        )
-        if df is not None and not df.empty:
-            f_sum = 0.0
-            t_sum = 0.0
-            d_sum = 0.0
-            for _, row in df.iterrows():
-                role = str(row.get("name", ""))
-                buy_amt = float(row.get("buy", 0) or 0)
-                sell_amt = float(row.get("sell", 0) or 0)
-                net_yi = (buy_amt - sell_amt) / 1e8
-
-                if "Foreign" in role or "外資" in role:
-                    f_sum += net_yi
-                elif "Investment_Trust" in role or "投信" in role:
-                    t_sum += net_yi
-                elif "Dealer" in role or "自營" in role:
-                    d_sum += net_yi
-
-            foreign_yi = round(f_sum, 2)
-            trust_yi = round(t_sum, 2)
-            dealer_yi = round(d_sum, 2)
-    except Exception as exc:
-        print(f"[WARN] FinMind 大盤三大法人總額查詢失敗：{exc}")
-
-    total_yi = (
-        round((foreign_yi or 0.0) + (trust_yi or 0.0) + (dealer_yi or 0.0), 2)
-        if any(v is not None for v in (foreign_yi, trust_yi, dealer_yi))
-        else None
-    )
-
-    return {
-        "foreign_100m": foreign_yi,
-        "trust_100m": trust_yi,
-        "dealer_100m": dealer_yi,
-        "total_100m": total_yi,
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
     }
 
-
-def get_margin_trading_summary(dl: DataLoader, trade_date: str) -> Dict[str, Optional[float]]:
-    """取得集中市場融資融券餘額與單日增減（融資單位：億元，融券單位：張）"""
-    margin_balance_yi: Optional[float] = None
-    margin_change_yi: Optional[float] = None
-    short_balance_lots: Optional[float] = None
-    short_change_lots: Optional[float] = None
-
-    try:
-        start_dt = (datetime.strptime(trade_date, "%Y-%m-%d") - timedelta(days=7)).strftime("%Y-%m-%d")
-        df = dl.taiwan_stock_margin_purchase_short_sale_total(
-            start_date=start_dt,
-            end_date=trade_date,
-        )
-        if df is not None and not df.empty:
-            df = df.sort_values("date")
-            latest = df.iloc[-1]
-            if str(latest.get("date")) == trade_date:
-                # FinMind 融資金額單位多為千元或元，依實際欄位數值規模換算成億元
-                raw_margin_today = float(latest.get("MarginPurchaseTodayBalance", 0) or 0)
-                raw_short_today = float(latest.get("ShortSaleTodayBalance", 0) or 0)
-
-                # 若數值大於 1e6 視為元，轉為億元（/ 1e8）；若在數萬～數十萬間則視為千元或億元，視實際回傳調整
-                margin_balance_yi = round(raw_margin_today / 1e8 if raw_margin_today > 1e7 else raw_margin_today / 1e5, 2)
-                short_balance_lots = round(raw_short_today, 0)
-
-                if len(df) >= 2:
-                    prev = df.iloc[-2]
-                    raw_margin_prev = float(prev.get("MarginPurchaseTodayBalance", raw_margin_today) or 0)
-                    raw_short_prev = float(prev.get("ShortSaleTodayBalance", raw_short_today) or 0)
-                    prev_margin_yi = raw_margin_prev / 1e8 if raw_margin_prev > 1e7 else raw_margin_prev / 1e5
-                    margin_change_yi = round(margin_balance_yi - prev_margin_yi, 2)
-                    short_change_lots = round(short_balance_lots - raw_short_prev, 0)
-    except Exception as exc:
-        print(f"[WARN] FinMind 融資融券查詢失敗：{exc}")
-
-    return {
-        "margin_balance_100m": margin_balance_yi,
-        "margin_change_100m": margin_change_yi,
-        "short_balance_lots": short_balance_lots,
-        "short_change_lots": short_change_lots,
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
     }
 
+    .title-group h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
 
-def main() -> None:
-    dl = DataLoader()
-    token = os.getenv("FINMIND_TOKEN", "").strip()
-    if token:
-        dl.login_by_token(api_token=token)
-        print("[INFO] 已使用 FINMIND_TOKEN 登入")
-    else:
-        print("[INFO] 未設定 FINMIND_TOKEN，使用免登入額度")
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
 
-    # 先以 2330 取得最近一個交易日日期
-    base_price = get_latest_ticker_price("2330")
-    trade_date = base_price["date"]
-    print(f"[INFO] 偵測到最新交易日：{trade_date}")
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
 
-    existing_records = load_existing_data(DATA_JSON_PATH)
-    existing_dates = {r.get("date") for r in existing_records}
+    .badge.live {
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, 0.35);
+    }
 
-    if trade_date in existing_dates:
-        print(f"[INFO] {trade_date} 已存在於 data.json，略過重複新增。")
-        return
+    .badge.fallback {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.35);
+    }
 
-    # 抓取大盤指數、三大法人與融資融券
-    market_info = get_market_index_and_turnover(dl, trade_date)
-    inst_total_info = get_market_institutional_summary(dl, trade_date)
-    margin_info = get_margin_trading_summary(dl, trade_date)
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
 
-    # 抓取 6 檔追蹤標的收盤價、成交量與三大法人
-    tickers_data: Dict[str, Any] = {}
-    for ticker in TICKERS:
-        try:
-            p = get_latest_ticker_price(ticker) if ticker != "2330" else base_price
-            inst = get_institutional_by_ticker(dl, ticker, trade_date)
-            tickers_data[ticker] = {
-                "code": ticker,
-                "name": STOCK_NAMES.get(ticker, ticker),
-                "close": p["close"],
-                "volume_lots": p["volume_lots"],
-                "institutional_lots": inst,
-            }
-            print(
-                f"[OK] {ticker} {STOCK_NAMES.get(ticker, '')} | "
-                f"收盤 {p['close']} | 量 {p['volume_lots']} 張 | "
-                f"法人合計 {inst['total_lots']} 張"
-            )
-            time.sleep(0.8)
-        except Exception as exc:
-            print(f"[ERR] {ticker} 資料抓取失敗：{exc}")
+    button, select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
 
-    new_record = {
-        "date": trade_date,
-        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "market": {
-            **market_info,
-            "institutional_100m": inst_total_info,
-            "margin": margin_info,
+    button:hover, select:hover {
+      border-color: var(--accent);
+      background: #1f2d50;
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #061021;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .date-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+    }
+
+    .kpi-sub {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 1024px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .chart-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 320px;
+      width: 100%;
+    }
+
+    .ticker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .ticker-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+
+    .ticker-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .ticker-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .ticker-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    .ticker-code {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .ticker-name {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .ticker-price {
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .ticker-meta {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: grid;
+      gap: 2px;
+    }
+
+    .detail-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: 0.9rem;
+    }
+
+    .detail-list li {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    .note {
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>台股盤後動態與籌碼互動儀表板</h1>
+        <div class="status-row">
+          <span id="dataSourceBadge" class="badge fallback">載入中...</span>
+          <span id="lastUpdatedText">更新時間：--</span>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button id="reloadBtn" type="button">重新載入 data.json</button>
+        <button id="exportCsvBtn" type="button">匯出當日 CSV</button>
+      </div>
+    </header>
+
+    <div id="dateBar" class="date-bar"></div>
+
+    <section id="kpiGrid" class="kpi-grid"></section>
+
+    <section class="ticker-grid" id="tickerGrid"></section>
+
+    <section class="main-grid">
+      <div class="card">
+        <div class="chart-tabs">
+          <button class="chart-tab active" data-chart="index" type="button">加權指數走勢</button>
+          <button class="chart-tab" data-chart="inst" type="button">大盤三大法人（億元）</button>
+          <button class="chart-tab" data-chart="tickerClose" type="button">追蹤標的收盤價</button>
+          <button class="chart-tab" data-chart="tickerInst" type="button">標的三大法人（張）</button>
+        </div>
+        <div class="chart-box">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size: 1.05rem; margin-bottom: 12px;">標的籌碼明細</h2>
+        <ul id="detailList" class="detail-list"></ul>
+        <p class="note">
+          * 註：若同目錄存在 <code>data.json</code> 且有資料，將優先採用自動更新檔；若尚未產出或本機直接開啟受限，則顯示內建範例資料。
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // 內建備援範例資料（當 data.json 尚無資料或無法 fetch 時使用）
+    const FALLBACK_DATA = [
+      {
+        date: "2026-12-10",
+        updated_at: "2026-12-10 17:30:00",
+        market: {
+          index_close: 38880.12,
+          index_change: 246.83,
+          turnover_100m: 5825.10,
+          institutional_100m: { foreign_100m: -82.97, trust_100m: 12.64, dealer_100m: -4.59, total_100m: -74.92 },
+          margin: { margin_balance_100m: 4334.03, margin_change_100m: 42.03, short_balance_lots: 198538, short_change_lots: 11240 }
         },
-        "tickers": tickers_data,
+        tickers: {
+          "2330": { code: "2330", name: "台積電", close: 2110, volume_lots: 23000, nav: null, ex_div_info: "12/10 除息 7 元", institutional_lots: { foreign_lots: -1200, trust_lots: 350, dealer_lots: -110, total_lots: -960 } },
+          "2454": { code: "2454", name: "聯發科", close: 3795, volume_lots: 9200, nav: null, ex_div_info: "非除息期", institutional_lots: { foreign_lots: 420, trust_lots: 180, dealer_lots: 60, total_lots: 660 } },
+          "0050": { code: "0050", name: "元大台灣50", close: 91.20, volume_lots: 95000, nav: 91.37, ex_div_info: "季配／12/18 調整生效", institutional_lots: { foreign_lots: -800, trust_lots: 1500, dealer_lots: 400, total_lots: 1100 } },
+          "0056": { code: "0056", name: "元大高股息", close: 46.84, volume_lots: 42000, nav: 46.66, ex_div_info: "10/22 已除息 1.72 元", institutional_lots: { foreign_lots: -300, trust_lots: 600, dealer_lots: 120, total_lots: 420 } },
+          "00929": { code: "00929", name: "復華台灣科技優息", close: 23.17, volume_lots: 51000, nav: 22.90, ex_div_info: "12/17 除息 0.38 元（最後買進 12/16）", institutional_lots: { foreign_lots: -500, trust_lots: 900, dealer_lots: 200, total_lots: 600 } },
+          "00878": { code: "00878", name: "國泰永續高股息", close: 28.60, volume_lots: 68000, nav: 28.52, ex_div_info: "11/17 已除息 1.25 元（12/11 發放）", institutional_lots: { foreign_lots: -400, trust_lots: 750, dealer_lots: 150, total_lots: 500 } }
+        }
+      },
+      {
+        date: "2026-12-11",
+        updated_at: "2026-12-11 17:30:00",
+        market: {
+          index_close: 36814.39,
+          index_change: -2065.73,
+          turnover_100m: 5761.73,
+          institutional_100m: { foreign_100m: -501.88, trust_100m: -97.52, dealer_100m: -108.50, total_100m: -707.90 },
+          margin: { margin_balance_100m: 4210.50, margin_change_100m: -123.53, short_balance_lots: 195200, short_change_lots: -3338 }
+        },
+        tickers: {
+          "2330": { code: "2330", name: "台積電", close: 2010, volume_lots: 32658, nav: null, ex_div_info: "12/10 除息 7 元（2027/01/07 發放）", institutional_lots: { foreign_lots: -6500, trust_lots: -420, dealer_lots: -580, total_lots: -7500 } },
+          "2454": { code: "2454", name: "聯發科", close: 3485, volume_lots: 10185, nav: null, ex_div_info: "非除息期", institutional_lots: { foreign_lots: -1850, trust_lots: -210, dealer_lots: -140, total_lots: -2200 } },
+          "0050": { code: "0050", name: "元大台灣50", close: 86.15, volume_lots: 388900, nav: 86.30, ex_div_info: "12/18 成分股調整生效", institutional_lots: { foreign_lots: -4200, trust_lots: 2800, dealer_lots: -900, total_lots: -2300 } },
+          "0056": { code: "0056", name: "元大高股息", close: 45.00, volume_lots: 91739, nav: 45.12, ex_div_info: "10/22 已除息 1.72 元（11/11 已發放）", institutional_lots: { foreign_lots: -1100, trust_lots: 1200, dealer_lots: -250, total_lots: -150 } },
+          "00929": { code: "00929", name: "復華台灣科技優息", close: 22.13, volume_lots: 61298, nav: 22.25, ex_div_info: "12/17 除息 0.38 元；11月股利 12/14 發放", institutional_lots: { foreign_lots: -950, trust_lots: 1100, dealer_lots: -300, total_lots: -150 } },
+          "00878": { code: "00878", name: "國泰永續高股息", close: 27.50, volume_lots: 120660, nav: 27.62, ex_div_info: "Q4 股利 1.25 元已於今日 12/11 發放", institutional_lots: { foreign_lots: -800, trust_lots: 1400, dealer_lots: -200, total_lots: 400 } }
+        }
+      }
+    ];
+
+    const TICKER_ORDER = ["2330", "2454", "0050", "0056", "00929", "00878"];
+    let records = [];
+    let selectedDate = null;
+    let selectedTicker = "2330";
+    let activeChartType = "index";
+    let chartInstance = null;
+
+    function fmtNum(v, digits = 2) {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return "--";
+      return Number(v).toLocaleString("zh-Hant-TW", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
     }
 
-    existing_records.append(new_record)
-    save_data(DATA_JSON_PATH, existing_records)
+    function fmtSigned(v, digits = 2, suffix = "") {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return "--";
+      const num = Number(v);
+      const sign = num > 0 ? "+" : "";
+      return `${sign}${num.toLocaleString("zh-Hant-TW", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      })}${suffix}`;
+    }
 
+    function clsSign(v) {
+      const num = Number(v);
+      if (num > 0) return "up";
+      if (num < 0) return "down";
+      return "";
+    }
 
-if __name__ == "__main__":
-    main()
+    function normalizeRecords(raw) {
+      const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.records) ? raw.records : []);
+      return list
+        .filter((item) => item && item.date)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    }
+
+    async function loadStockData() {
+      const badge = document.getElementById("dataSourceBadge");
+      try {
+        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const parsed = normalizeRecords(json);
+        if (parsed.length > 0) {
+          records = parsed;
+          badge.textContent = `已同步 data.json（${records.length} 個交易日）`;
+          badge.className = "badge live";
+        } else {
+          records = normalizeRecords(FALLBACK_DATA);
+          badge.textContent = "data.json 尚無資料・使用內建範例";
+          badge.className = "badge fallback";
+        }
+      } catch (err) {
+        records = normalizeRecords(FALLBACK_DATA);
+        badge.textContent = "內建範例備援模式";
+        badge.className = "badge fallback";
+      }
+
+      selectedDate = records[records.length - 1]?.date || null;
+      renderAll();
+    }
+
+    function getCurrentRecord() {
+      return records.find((r) => r.date === selectedDate) || records[records.length - 1];
+    }
+
+    function renderDateBar() {
+      const bar = document.getElementById("dateBar");
+      bar.innerHTML = "";
+      records.forEach((rec) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = rec.date;
+        if (rec.date === selectedDate) btn.classList.add("active");
+        btn.addEventListener("click", () => {
+          selectedDate = rec.date;
+          renderAll();
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderKpis(rec) {
+      const m = rec.market || {};
+      const inst = m.institutional_100m || {};
+      const margin = m.margin || {};
+      document.getElementById("lastUpdatedText").textContent = `資料更新：${rec.updated_at || rec.date}`;
+
+      const chg = m.index_change;
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="card">
+          <div class="kpi-label">加權指數收盤（${rec.date}）</div>
+          <div class="kpi-value ${clsSign(chg)}">${fmtNum(m.index_close, 2)}</div>
+          <div class="kpi-sub ${clsSign(chg)}">漲跌：${fmtSigned(chg, 2, " 點")}・成交量：${fmtNum(m.turnover_100m, 2)} 億元</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">三大法人合計買賣超</div>
+          <div class="kpi-value ${clsSign(inst.total_100m)}">${fmtSigned(inst.total_100m, 2, " 億元")}</div>
+          <div class="kpi-sub">
+            外資 <span class="${clsSign(inst.foreign_100m)}">${fmtSigned(inst.foreign_100m, 2)}</span> /
+            投信 <span class="${clsSign(inst.trust_100m)}">${fmtSigned(inst.trust_100m, 2)}</span> /
+            自營 <span class="${clsSign(inst.dealer_100m)}">${fmtSigned(inst.dealer_100m, 2)}</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">集中市場融資餘額</div>
+          <div class="kpi-value">${fmtNum(margin.margin_balance_100m, 2)} 億元</div>
+          <div class="kpi-sub ${clsSign(margin.margin_change_100m)}">單日增減：${fmtSigned(margin.margin_change_100m, 2, " 億元")}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">集中市場融券餘額</div>
+          <div class="kpi-value">${fmtNum(margin.short_balance_lots, 0)} 張</div>
+          <div class="kpi-sub ${clsSign(margin.short_change_lots)}">單日增減：${fmtSigned(margin.short_change_lots, 0, " 張")}</div>
+        </div>
+      `;
+    }
+
+    function renderTickerCards(rec) {
+      const grid = document.getElementById("tickerGrid");
+      grid.innerHTML = "";
+      const tickers = rec.tickers || {};
+
+      TICKER_ORDER.forEach((code) => {
+        const info = tickers[code];
+        if (!info) return;
+        const instTotal = info.institutional_lots?.total_lots;
+        const card = document.createElement("div");
+        card.className = `ticker-card ${code === selectedTicker ? "selected" : ""}`;
+        card.innerHTML = `
+          <div class="ticker-top">
+            <span class="ticker-code">${info.code}</span>
+            <span class="ticker-name">${info.name || ""}</span>
+          </div>
+          <div class="ticker-price">${fmtNum(info.close, info.close >= 100 ? 0 : 2)}</div>
+          <div class="ticker-meta">
+            <span>成交量：${fmtNum(info.volume_lots, 0)} 張</span>
+            <span>三大法人：<strong class="${clsSign(instTotal)}">${fmtSigned(instTotal, 0, " 張")}</strong></span>
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          selectedTicker = code;
+          renderTickerCards(rec);
+          renderDetailPanel(rec);
+          if (activeChartType === "tickerInst") renderChart();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderDetailPanel(rec) {
+      const info = rec.tickers?.[selectedTicker];
+      const list = document.getElementById("detailList");
+      if (!info) {
+        list.innerHTML = `<li><span>尚無 ${selectedTicker} 資料</span><span>--</span></li>`;
+        return;
+      }
+      const inst = info.institutional_lots || {};
+      const premiumPct =
+        info.nav && info.close
+          ? (((Number(info.close) - Number(info.nav)) / Number(info.nav)) * 100)
+          : null;
+
+      list.innerHTML = `
+        <li><span>標的</span><strong>${info.code} ${info.name || ""}</strong></li>
+        <li><span>收盤價</span><strong>${fmtNum(info.close, info.close >= 100 ? 0 : 2)}</strong></li>
+        <li><span>收盤淨值</span><strong>${info.nav ? fmtNum(info.nav, 2) : "個股無淨值"}</strong></li>
+        <li><span>收盤折溢價</span><strong class="${clsSign(premiumPct)}">${premiumPct !== null ? fmtSigned(premiumPct, 2, "%") : "--"}</strong></li>
+        <li><span>成交量</span><strong>${fmtNum(info.volume_lots, 0)} 張</strong></li>
+        <li><span>外資買賣超</span><strong class="${clsSign(inst.foreign_lots)}">${fmtSigned(inst.foreign_lots, 0, " 張")}</strong></li>
+        <li><span>投信買賣超</span><strong class="${clsSign(inst.trust_lots)}">${fmtSigned(inst.trust_lots, 0, " 張")}</strong></li>
+        <li><span>自營商買賣超</span><strong class="${clsSign(inst.dealer_lots)}">${fmtSigned(inst.dealer_lots, 0, " 張")}</strong></li>
+        <li><span>三大法人合計</span><strong class="${clsSign(inst.total_lots)}">${fmtSigned(inst.total_lots, 0, " 張")}</strong></li>
+        <li><span>除息／股利提醒</span><strong>${info.ex_div_info || "請留意官方公告"}</strong></li>
+      `;
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById("mainChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      const labels = records.map((r) => r.date);
+      let datasets = [];
+
+      if (activeChartType === "index") {
+        datasets = [{
+          label: "加權指數收盤",
+          data: records.map((r) => r.market?.index_close ?? null),
+          borderColor: "#38bdf8",
+          backgroundColor: "rgba(56, 189, 248, 0.15)",
+          tension: 0.25,
+          fill: true
+        }];
+      } else if (activeChartType === "inst") {
+        datasets = [
+          {
+            label: "外資（億元）",
+            data: records.map((r) => r.market?.institutional_100m?.foreign_100m ?? 0),
+            backgroundColor: "#38bdf8"
+          },
+          {
+            label: "投信（億元）",
+            data: records.map((r) => r.market?.institutional_100m?.trust_100m ?? 0),
+            backgroundColor: "#f59e0b"
+          },
+          {
+            label: "自營商（億元）",
+            data: records.map((r) => r.market?.institutional_100m?.dealer_100m ?? 0),
+            backgroundColor: "#a855f7"
+          }
+        ];
+      } else if (activeChartType === "tickerClose") {
+        const target = records[records.length - 1]?.tickers?.[selectedTicker];
+        datasets = [{
+          label: `${selectedTicker} ${target?.name || ""} 收盤價`,
+          data: records.map((r) => r.tickers?.[selectedTicker]?.close ?? null),
+          borderColor: "#f43f5e",
+          backgroundColor: "rgba(244, 63, 94, 0.15)",
+          tension: 0.25,
+          fill: true
+        }];
+      } else if (activeChartType === "tickerInst") {
+        datasets = [{
+          label: `${selectedTicker} 三大法人買賣超（張）`,
+          data: records.map((r) => r.tickers?.[selectedTicker]?.institutional_lots?.total_lots ?? 0),
+          backgroundColor: "#22c55e"
+        }];
+      }
+
+      const chartType = (activeChartType === "inst" || activeChartType === "tickerInst") ? "bar" : "line";
+      chartInstance = new Chart(ctx, {
+        type: chartType,
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "#e6ecf8" } }
+          },
+          scales: {
+            x: { ticks: { color: "#93a4c3" }, grid: { color: "rgba(148,163,184,0.1)" } },
+            y: { ticks: { color: "#93a4c3" }, grid: { color: "rgba(148,163,184,0.1)" } }
+          }
+        }
+      });
+    }
+
+    function exportCurrentCsv() {
+      const rec = getCurrentRecord();
+      if (!rec) return;
+      const rows = [["日期", "代號", "名稱", "收盤價", "成交量(張)", "外資(張)", "投信(張)", "自營(張)", "三大法人合計(張)"]];
+      TICKER_ORDER.forEach((code) => {
+        const t = rec.tickers?.[code];
+        if (!t) return;
+        const inst = t.institutional_lots || {};
+        rows.push([
+          rec.date,
+          t.code,
+          t.name || "",
+          t.close ?? "",
+          t.volume_lots ?? "",
+          inst.foreign_lots ?? "",
+          inst.trust_lots ?? "",
+          inst.dealer_lots ?? "",
+          inst.total_lots ?? ""
+        ]);
+      });
+      const csvContent = "\uFEFF" + rows.map((r) => r.join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tw-stock-${rec.date}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderAll() {
+      const rec = getCurrentRecord();
+      if (!rec) return;
+      renderDateBar();
+      renderKpis(rec);
+      renderTickerCards(rec);
+      renderDetailPanel(rec);
+      renderChart();
+    }
+
+    document.getElementById("reloadBtn").addEventListener("click", loadStockData);
+    document.getElementById("exportCsvBtn").addEventListener("click", exportCurrentCsv);
+    document.querySelectorAll(".chart-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".chart-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeChartType = btn.dataset.chart;
+        renderChart();
+      });
+    });
+
+    loadStockData();
+  </script>
+</body>
+</html>
