@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import json
 import os
+import re
 import time
 from typing import Any, Dict, List, Optional
 from FinMind.data import DataLoader
@@ -8,6 +9,8 @@ import requests
 import twstock
 
 TICKERS = ["2330", "2454", "0050", "0056", "00929", "00878"]
+ETF_TICKERS = {"0050", "0056", "00929", "00878"}
+
 STOCK_NAMES = {
     "2330": "台積電",
     "2454": "聯發科",
@@ -17,11 +20,17 @@ STOCK_NAMES = {
     "00878": "國泰永續高股息",
 }
 
-# 回溯日曆天數（2 星期 = 14 天，可依需要調整）
 LOOKBACK_DAYS = int(os.getenv("LOOKBACK_DAYS", "14"))
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_JSON_PATH = os.path.join(BASE_DIR, "data.json")
+
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    )
+}
 
 
 def load_existing_data(path: str) -> List[Dict[str, Any]]:
@@ -40,7 +49,6 @@ def load_existing_data(path: str) -> List[Dict[str, Any]]:
 
 
 def save_data(path: str, records: List[Dict[str, Any]]) -> None:
-    # 依 date 去重（保留最新抓取結果）並由舊到新排序
     by_date: Dict[str, Dict[str, Any]] = {}
     for rec in records:
         d = rec.get("date")
@@ -58,16 +66,12 @@ def get_trading_dates_history(stock_id: str, lookback_days: int) -> Dict[str, Di
     now = datetime.now()
     start_dt = now - timedelta(days=lookback_days + 5)
 
-    # 跨越月份時逐月抓取
     months_to_fetch = []
     cur = datetime(start_dt.year, start_dt.month, 1)
     end_m = datetime(now.year, now.month, 1)
     while cur <= end_m:
         months_to_fetch.append((cur.year, cur.month))
-        if cur.month == 12:
-            cur = datetime(cur.year + 1, 1, 1)
-        else:
-            cur = datetime(cur.year, cur.month + 1, 1)
+        cur = datetime(cur.year + 1, 1, 1) if cur.month == 12 else datetime(cur.year, cur.month + 1, 1)
 
     for y, m in months_to_fetch:
         stock.fetch_from(y, m)
@@ -199,6 +203,236 @@ def get_market_inst_range(dl: DataLoader, start_date: str, end_date: str) -> Dic
     return out
 
 
+def _normalize_margin_amount_to_100m(raw_val: float) -> float:
+    """依數值尺度自動將融資金額（元或千元）換算為億元"""
+    if raw_val <= 0:
+        return 0.0
+    # 若大於 1e9（例如 420,000,000,000 元 = 4200 億），單位為「元」 -> 除以 1e8
+    if raw_val >= 1e9:
+        return round(raw_val / 1e8, 2)
+    # 若介於 1e6 ~ 1e9（例如 420,000,000 千元 = 4200 億），單位為「千元」 -> 除以 1e5
+    if raw_val >= 1e6:
+        return round(raw_val / 1e5, 2)
+    return round(raw_val, 2)
+
+
+def get_margin_range(dl: DataLoader, start_date: str, end_date: str) -> Dict[str, Dict[str, Optional[float]]]:
+    """批次抓取集中市場融資融券餘額與單日增減（FinMind 為主，TWSE OpenAPI 為最新日備援）"""
+    out: Dict[str, Dict[str, Optional[float]]] = {}
+
+    # 1. FinMind 歷史區間（多抓 5 天以計算首日單日增減）
+    query_start = (datetime.strptime(start_date, "%Y-%m-%d") - timedelta(days=5)).strftime("%Y-%m-%d")
+    try:
+        df = dl.taiwan_stock_margin_purchase_short_sale_total(
+            start_date=query_start,
+            end_date=end_date,
+        )
+        if df is not None and not df.empty:
+            # 過濾出融資金額與融券張數列（或依欄位名稱取用）
+            if "name" in df.columns:
+                # 區分 MarginPurchaseMoney（融資金額）與 ShortSale（融券張數）
+                money_df = df[df["name"].astype(str).str.contains("MarginPurchaseMoney", case=False, na=False)].copy()
+                short_df = df[df["name"].astype(str).str.contains("ShortSale", case=False, na=False)].copy()
+
+                money_map: Dict[str, float] = {}
+                if not money_df.empty:
+                    money_df = money_df.sort_values("date")
+                    for _, r in money_df.iterrows():
+                        ds = str(r.get("date", ""))
+                        bal = float(r.get("TodayBalance", 0) or r.get("MarginPurchaseTodayBalance", 0) or 0)
+                        money_map[ds] = _normalize_margin_amount_to_100m(bal)
+
+                short_map: Dict[str, float] = {}
+                if not short_df.empty:
+                    short_df = short_df.sort_values("date")
+                    for _, r in short_df.iterrows():
+                        ds = str(r.get("date", ""))
+                        bal = float(r.get("TodayBalance", 0) or r.get("ShortSaleTodayBalance", 0) or 0)
+                        short_map[ds] = round(bal, 0)
+
+                all_ds = sorted(set(money_map.keys()) | set(short_map.keys()))
+                for idx, ds in enumerate(all_ds):
+                    if ds < start_date:
+                        continue
+                    m_bal = money_map.get(ds)
+                    s_bal = short_map.get(ds)
+                    m_chg = None
+                    s_chg = None
+                    if idx > 0:
+                        prev_ds = all_ds[idx - 1]
+                        if m_bal is not None and prev_ds in money_map:
+                            m_chg = round(m_bal - money_map[prev_ds], 2)
+                        if s_bal is not None and prev_ds in short_map:
+                            s_chg = round(s_bal - short_map[prev_ds], 0)
+                    out[ds] = {
+                        "margin_balance_100m": m_bal,
+                        "margin_change_100m": m_chg,
+                        "short_balance_lots": s_bal,
+                        "short_change_lots": s_chg,
+                    }
+            else:
+                df = df.sort_values("date").reset_index(drop=True)
+                for idx, r in df.iterrows():
+                    ds = str(r.get("date", ""))
+                    if ds < start_date:
+                        continue
+                    m_bal = _normalize_margin_amount_to_100m(float(r.get("MarginPurchaseTodayBalance", 0) or 0))
+                    s_bal = round(float(r.get("ShortSaleTodayBalance", 0) or 0), 0)
+                    m_chg = None
+                    s_chg = None
+                    if idx > 0:
+                        prev_m = _normalize_margin_amount_to_100m(
+                            float(df.loc[idx - 1, "MarginPurchaseTodayBalance"] or 0)
+                        )
+                        prev_s = round(float(df.loc[idx - 1, "ShortSaleTodayBalance"] or 0), 0)
+                        m_chg = round(m_bal - prev_m, 2)
+                        s_chg = round(s_bal - prev_s, 0)
+                    out[ds] = {
+                        "margin_balance_100m": m_bal,
+                        "margin_change_100m": m_chg,
+                        "short_balance_lots": s_bal,
+                        "short_change_lots": s_chg,
+                    }
+    except Exception as exc:
+        print(f"[WARN] FinMind 融資融券區間查詢失敗：{exc}")
+
+    # 2. TWSE OpenAPI 補充最新一日集中市場信用交易統計（MI_MARGN）
+    try:
+        resp = requests.get("https://openapi.twse.com.tw/v1/exchangeReport/MI_MARGN", headers=HEADERS, timeout=15)
+        if resp.status_code == 200:
+            rows = resp.json()
+            if isinstance(rows, list):
+                m_today_yi: Optional[float] = None
+                m_prev_yi: Optional[float] = None
+                s_today_lots: Optional[float] = None
+                s_prev_lots: Optional[float] = None
+                latest_roc_date: Optional[str] = None
+
+                for item in rows:
+                    item_name = str(item.get("項目", "") or item.get("Item", ""))
+                    raw_dt = str(item.get("日期", "") or item.get("Date", "")).strip()
+                    if len(raw_dt) == 7 and raw_dt.isdigit():
+                        y = int(raw_dt[:3]) + 1911
+                        latest_roc_date = f"{y}-{raw_dt[3:5]}-{raw_dt[5:7]}"
+
+                    today_str = str(item.get("今日餘額", "") or item.get("TodayBalance", "")).replace(",", "").strip()
+                    prev_str = str(item.get("前日餘額", "") or item.get("PreviousBalance", "")).replace(",", "").strip()
+                    if not today_str:
+                        continue
+
+                    if "融資金額" in item_name:
+                        # 證交所 MI_MARGN 融資金額單位為「千元」 -> 除以 1e5 轉為「億元」
+                        m_today_yi = round(float(today_str) / 1e5, 2)
+                        if prev_str:
+                            m_prev_yi = round(float(prev_str) / 1e5, 2)
+                    elif "融券" in item_name and "交易單位" in item_name:
+                        s_today_lots = round(float(today_str), 0)
+                        if prev_str:
+                            s_prev_lots = round(float(prev_str), 0)
+
+                if latest_roc_date and (m_today_yi is not None or s_today_lots is not None):
+                    existing_day = out.get(latest_roc_date, {})
+                    if not existing_day.get("margin_balance_100m"):
+                        out[latest_roc_date] = {
+                            "margin_balance_100m": m_today_yi,
+                            "margin_change_100m": round(m_today_yi - m_prev_yi, 2)
+                            if (m_today_yi is not None and m_prev_yi is not None)
+                            else None,
+                            "short_balance_lots": s_today_lots,
+                            "short_change_lots": round(s_today_lots - s_prev_lots, 0)
+                            if (s_today_lots is not None and s_prev_lots is not None)
+                            else None,
+                        }
+                        print(f"[OK] 已從 TWSE OpenAPI 補充 {latest_roc_date} 融資融券餘額")
+    except Exception as exc:
+        print(f"[WARN] TWSE MI_MARGN 備援查詢失敗：{exc}")
+
+    return out
+
+
+def fetch_latest_etf_nav_from_mis_or_yahoo(etf_code: str) -> Optional[Dict[str, Any]]:
+    """從 TWSE MIS ETF 即時/盤後淨值揭露頁抓取最新一日收盤淨值（適用於 0050、0056、00929、00878）"""
+    # 來源 1：TWSE 基本市況報導網站 ETF 淨值揭露 API
+    try:
+        url = f"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_{etf_code}.tw&json=1&delay=0"
+        resp = requests.get(url, headers=HEADERS, timeout=12)
+        if resp.status_code == 200:
+            data = resp.json()
+            msg_arr = data.get("msgArray") or []
+            if msg_arr:
+                item = msg_arr[0]
+                # 'd' 為交易日期 YYYYMMDD，'s' 或部分欄位若無淨值則繼續往投信端點抓
+                raw_d = str(item.get("d", ""))
+                if len(raw_d) == 8:
+                    ds = f"{raw_d[:4]}-{raw_d[4:6]}-{raw_d[6:8]}"
+                else:
+                    ds = None
+                # 檢查是否有揭露淨值欄位
+                for key in ("nav", "s"):
+                    val_str = str(item.get(key, "")).strip()
+                    if val_str and re.match(r"^\d+(\.\d+)?$", val_str):
+                        val = float(val_str)
+                        if 5.0 <= val <= 500.0 and ds:
+                            return {"date": ds, "nav": round(val, 2)}
+    except Exception:
+        pass
+
+    # 來源 2：基本市況報導 ETF 淨值專區（getETFInfo）
+    try:
+        etf_url = f"https://mis.twse.com.tw/stock/api/getETFInfo.jsp?ex_ch=tse_{etf_code}.tw"
+        resp = requests.get(etf_url, headers=HEADERS, timeout=12)
+        if resp.status_code == 200:
+            data = resp.json()
+            msg_arr = data.get("msgArray") or []
+            if msg_arr:
+                item = msg_arr[0]
+                raw_d = str(item.get("d", "") or item.get("date", "")).replace("/", "-")
+                if len(raw_d) == 8 and raw_d.isdigit():
+                    raw_d = f"{raw_d[:4]}-{raw_d[4:6]}-{raw_d[6:8]}"
+                # 'f' 或 'nav' 欄位在 TWSE ETF 揭露中常代表最新淨值
+                for k in ("nav", "f", "e"):
+                    v_str = str(item.get(k, "")).replace(",", "").strip()
+                    if v_str and re.match(r"^\d+(\.\d+)?$", v_str):
+                        val = float(v_str)
+                        if 5.0 <= val <= 500.0 and raw_d:
+                            return {"date": raw_d, "nav": round(val, 2)}
+    except Exception as exc:
+        print(f"[WARN] TWSE ETF 淨值查詢失敗 ({etf_code})：{exc}")
+
+    return None
+
+
+def get_etf_nav_history(
+    dl: DataLoader, etf_code: str, start_date: str, end_date: str
+) -> Dict[str, float]:
+    """取得單檔 ETF 在指定區間的每日收盤淨值 {date: nav}"""
+    nav_by_date: Dict[str, float] = {}
+
+    # 1. 嘗試從 FinMind 取得 ETF 淨值（taiwan_stock_etf_nav，視方案與資料源支援）
+    try:
+        if hasattr(dl, "taiwan_stock_etf_nav"):
+            df = dl.taiwan_stock_etf_nav(
+                stock_id=etf_code,
+                start_date=start_date,
+                end_date=end_date,
+            )
+            if df is not None and not df.empty:
+                for _, row in df.iterrows():
+                    ds = str(row.get("date", ""))
+                    raw_nav = row.get("nav") or row.get("NetAssetValue") or row.get("close")
+                    if ds and raw_nav is not None:
+                        nav_by_date[ds] = round(float(raw_nav), 2)
+    except Exception as exc:
+        print(f"[WARN] FinMind ETF 淨值查詢失敗 ({etf_code})：{exc}")
+
+    # 2. 補充 TWSE ETF 淨值專區最新一日淨值
+    latest_etf = fetch_latest_etf_nav_from_mis_or_yahoo(etf_code)
+    if latest_etf and latest_etf.get("date") and latest_etf.get("nav") is not None:
+        nav_by_date[latest_etf["date"]] = latest_etf["nav"]
+
+    return nav_by_date
+
+
 def main() -> None:
     dl = DataLoader()
     token = os.getenv("FINMIND_TOKEN", "").strip()
@@ -210,76 +444,27 @@ def main() -> None:
     end_date = now.strftime("%Y-%m-%d")
     print(f"[INFO] 抓取區間：{start_date} ~ {end_date}（近 {LOOKBACK_DAYS} 天）")
 
-    # 以 2330 取得這段期間實際有開盤的交易日清單
+    # 1. 取得這段期間實際開盤交易日
     base_history = get_trading_dates_history("2330", LOOKBACK_DAYS)
     trade_dates = sorted(base_history.keys())
     if not trade_dates:
         print("[WARN] 查無任何交易日資料")
         return
 
+    # 2. 抓取 6 檔標的價格、量能、三大法人與 ETF 淨值
     all_price_hist: Dict[str, Dict[str, Dict[str, Any]]] = {"2330": base_history}
     all_inst_hist: Dict[str, Dict[str, Dict[str, float]]] = {}
+    all_nav_hist: Dict[str, Dict[str, float]] = {}
 
     for ticker in TICKERS:
         if ticker != "2330":
             all_price_hist[ticker] = get_trading_dates_history(ticker, LOOKBACK_DAYS)
             time.sleep(0.4)
         all_inst_hist[ticker] = get_institutional_range(dl, ticker, start_date, end_date)
-        time.sleep(0.5)
+        time.sleep(0.4)
+        if ticker in ETF_TICKERS:
+            all_nav_hist[ticker] = get_etf_nav_history(dl, ticker, start_date, end_date)
+            time.sleep(0.3)
 
-    taiex_hist = get_taiex_range(dl, start_date, end_date)
-    market_inst_hist = get_market_inst_range(dl, start_date, end_date)
-
-    existing_records = load_existing_data(DATA_JSON_PATH)
-    existing_by_date = {r.get("date"): r for r in existing_records if r.get("date")}
-    updated_at_str = now.strftime("%Y-%m-%d %H:%M:%S")
-
-    for ds in trade_dates:
-        prev_rec = existing_by_date.get(ds, {})
-        prev_market = prev_rec.get("market", {}) if isinstance(prev_rec, dict) else {}
-        prev_tickers = prev_rec.get("tickers", {}) if isinstance(prev_rec, dict) else {}
-
-        m_info = taiex_hist.get(ds, {})
-        i_info = market_inst_hist.get(ds, {})
-
-        tickers_payload: Dict[str, Any] = {}
-        for code in TICKERS:
-            p_item = all_price_hist.get(code, {}).get(ds)
-            if not p_item:
-                continue
-            old_t = prev_tickers.get(code, {})
-            inst_item = all_inst_hist.get(code, {}).get(ds) or old_t.get("institutional_lots") or {
-                "foreign_lots": 0,
-                "trust_lots": 0,
-                "dealer_lots": 0,
-                "total_lots": 0,
-            }
-            tickers_payload[code] = {
-                "code": code,
-                "name": STOCK_NAMES.get(code, code),
-                "close": p_item["close"],
-                "volume_lots": p_item["volume_lots"],
-                "nav": old_t.get("nav"),
-                "ex_div_info": old_t.get("ex_div_info", "請留意官方公告"),
-                "institutional_lots": inst_item,
-            }
-
-        existing_by_date[ds] = {
-            "date": ds,
-            "updated_at": updated_at_str,
-            "market": {
-                "index_close": m_info.get("index_close", prev_market.get("index_close")),
-                "index_change": m_info.get("index_change", prev_market.get("index_change")),
-                "turnover_100m": m_info.get("turnover_100m", prev_market.get("turnover_100m")),
-                "institutional_100m": i_info if i_info else prev_market.get("institutional_100m", {}),
-                "margin": prev_market.get("margin", {}),
-            },
-            "tickers": tickers_payload,
-        }
-        print(f"[OK] 已整合交易日 {ds}（{len(tickers_payload)} 檔標的）")
-
-    save_data(DATA_JSON_PATH, list(existing_by_date.values()))
-
-
-if __name__ == "__main__":
-    main()
+    # 3. 抓取大盤指數、三大法人總額與融資融券餘額
+    taiex_hist = get_taiex_range(dl, start
