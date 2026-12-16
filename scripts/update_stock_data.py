@@ -467,4 +467,4 @@ def main() -> None:
             time.sleep(0.3)
 
     # 3. 抓取大盤指數、三大法人總額與融資融券餘額
-    taiex_hist = get_taiex_range(dl, start
+    taiex_hist = get_taiex_range(dl, start)
