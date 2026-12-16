@@ -2,11 +2,11 @@ name: Daily TW Stock Post-Market Update
 
 on:
   schedule:
-    - cron: "30 13 * * 1-5"
-  workflow_dispatch:
+    - cron: "30 13 * * 1-5" # UTC 13:30 = 台北時間 21:30（週一至週五）
+  workflow_dispatch:           # 允許在 GitHub Actions 頁面手動立即執行
 
 permissions:
-  contents: write
+  contents: write              # 允許 Action 將更新後的 data.json 推回儲存庫
 
 jobs:
   update-data:
@@ -26,6 +26,7 @@ jobs:
       - name: Fetch latest post-market data
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          LOOKBACK_DAYS: "14"
         run: python scripts/update_stock_data.py
 
       - name: Commit and push updated data.json
