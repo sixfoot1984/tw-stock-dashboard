@@ -2,7 +2,7 @@ name: Daily TW Stock Post-Market Update
 
 on:
   schedule:
-    - cron: "30 9 * * 1-5"
+    - cron: "30 13 * * 1-5"
   workflow_dispatch:
 
 permissions:
