@@ -121,7 +121,7 @@
       },
       "margin": {
         "margin_balance_100m": 4276.41,
-        "margin_change_100m": -93.40,
+        "margin_change_100m": -93.4,
         "short_balance_lots": 201177,
         "short_change_lots": -10331
       }
@@ -281,7 +281,7 @@
         "name": "元大高股息",
         "close": 46.47,
         "volume_lots": 31200,
-        "nav": 46.50,
+        "nav": 46.5,
         "ex_div_info": "10/22 已除息 1.72 元（11/11 已發放）",
         "institutional_lots": {
           "foreign_lots": -410,
@@ -326,15 +326,15 @@
     "market": {
       "index_close": 38633.29,
       "index_change": -343.52,
-      "turnover_100m": 5395.00,
+      "turnover_100m": 5395.0,
       "institutional_100m": {
-        "foreign_100m": -357.30,
+        "foreign_100m": -357.3,
         "trust_100m": 19.92,
         "dealer_100m": -17.55,
         "total_100m": -354.93
       },
       "margin": {
-        "margin_balance_100m": 4292.00,
+        "margin_balance_100m": 4292.0,
         "margin_change_100m": 1.05,
         "short_balance_lots": 187298,
         "short_change_lots": -40
@@ -433,7 +433,7 @@
     "market": {
       "index_close": 38880.12,
       "index_change": 246.83,
-      "turnover_100m": 5825.10,
+      "turnover_100m": 5825.1,
       "institutional_100m": {
         "foreign_100m": -82.97,
         "trust_100m": 12.64,
@@ -479,7 +479,7 @@
       "0050": {
         "code": "0050",
         "name": "元大台灣50",
-        "close": 91.20,
+        "close": 91.2,
         "volume_lots": 95000,
         "nav": 91.37,
         "ex_div_info": "季配／12/18 成分股調整生效",
@@ -509,7 +509,7 @@
         "name": "復華台灣科技優息",
         "close": 23.17,
         "volume_lots": 51000,
-        "nav": 22.90,
+        "nav": 22.9,
         "ex_div_info": "12/17 除息 0.38 元；11月股利 12/14 發放",
         "institutional_lots": {
           "foreign_lots": -500,
@@ -521,7 +521,7 @@
       "00878": {
         "code": "00878",
         "name": "國泰永續高股息",
-        "close": 28.60,
+        "close": 28.6,
         "volume_lots": 68000,
         "nav": 28.52,
         "ex_div_info": "11/17 已除息 1.25 元（12/11 發放）",
@@ -544,11 +544,11 @@
       "institutional_100m": {
         "foreign_100m": -501.88,
         "trust_100m": -97.52,
-        "dealer_100m": -108.50,
-        "total_100m": -707.90
+        "dealer_100m": -108.5,
+        "total_100m": -707.9
       },
       "margin": {
-        "margin_balance_100m": 4210.50,
+        "margin_balance_100m": 4210.5,
         "margin_change_100m": -123.53,
         "short_balance_lots": 195200,
         "short_change_lots": -3338
@@ -588,7 +588,7 @@
         "name": "元大台灣50",
         "close": 86.15,
         "volume_lots": 388900,
-        "nav": 86.30,
+        "nav": 86.3,
         "ex_div_info": "12/18 成分股調整生效",
         "institutional_lots": {
           "foreign_lots": -4200,
@@ -600,7 +600,7 @@
       "0056": {
         "code": "0056",
         "name": "元大高股息",
-        "close": 45.00,
+        "close": 45.0,
         "volume_lots": 91739,
         "nav": 45.12,
         "ex_div_info": "10/22 已除息 1.72 元（11/11 已發放）",
@@ -628,7 +628,7 @@
       "00878": {
         "code": "00878",
         "name": "國泰永續高股息",
-        "close": 27.50,
+        "close": 27.5,
         "volume_lots": 120660,
         "nav": 27.62,
         "ex_div_info": "Q4 股利 1.25 元已於今日 12/11 發放",
@@ -640,6 +640,100 @@
         }
       }
     }
+  },
+  {
+    "date": "2026-12-16",
+    "updated_at": "2026-12-16 21:53:21",
+    "market": {
+      "index_close": 36866.52,
+      "index_change": 764.46,
+      "turnover_100m": 8955.45,
+      "institutional_100m": {
+        "foreign_100m": null,
+        "trust_100m": null,
+        "dealer_100m": null,
+        "total_100m": null
+      },
+      "margin": {
+        "margin_balance_100m": 0.0,
+        "margin_change_100m": 0.0,
+        "short_balance_lots": 0.0,
+        "short_change_lots": 0.0
+      }
+    },
+    "tickers": {
+      "2330": {
+        "code": "2330",
+        "name": "台積電",
+        "close": 2020.0,
+        "volume_lots": 41136.71,
+        "institutional_lots": {
+          "foreign_lots": 0.0,
+          "trust_lots": 0.0,
+          "dealer_lots": 0.0,
+          "total_lots": 0.0
+        }
+      },
+      "2454": {
+        "code": "2454",
+        "name": "聯發科",
+        "close": 3510.0,
+        "volume_lots": 13228.68,
+        "institutional_lots": {
+          "foreign_lots": 0.0,
+          "trust_lots": 0.0,
+          "dealer_lots": 0.0,
+          "total_lots": 0.0
+        }
+      },
+      "0050": {
+        "code": "0050",
+        "name": "元大台灣50",
+        "close": 86.5,
+        "volume_lots": 279012.29,
+        "institutional_lots": {
+          "foreign_lots": 0.0,
+          "trust_lots": 0.0,
+          "dealer_lots": 0.0,
+          "total_lots": 0.0
+        }
+      },
+      "0056": {
+        "code": "0056",
+        "name": "元大高股息",
+        "close": 44.17,
+        "volume_lots": 76322.18,
+        "institutional_lots": {
+          "foreign_lots": 0.0,
+          "trust_lots": 0.0,
+          "dealer_lots": 0.0,
+          "total_lots": 0.0
+        }
+      },
+      "00929": {
+        "code": "00929",
+        "name": "復華台灣科技優息",
+        "close": 22.42,
+        "volume_lots": 61413.56,
+        "institutional_lots": {
+          "foreign_lots": 0.0,
+          "trust_lots": 0.0,
+          "dealer_lots": 0.0,
+          "total_lots": 0.0
+        }
+      },
+      "00878": {
+        "code": "00878",
+        "name": "國泰永續高股息",
+        "close": 27.23,
+        "volume_lots": 77554.26,
+        "institutional_lots": {
+          "foreign_lots": 0.0,
+          "trust_lots": 0.0,
+          "dealer_lots": 0.0,
+          "total_lots": 0.0
+        }
+      }
+    }
   }
 ]
-
