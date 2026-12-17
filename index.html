@@ -356,6 +356,7 @@
     ];
 
     const TICKER_ORDER = ["2330", "2454", "0050", "0056", "00929", "00878"];
+    const ETF_CODES = new Set(["0050", "0056", "00929", "00878"]);
     const TICKER_NAMES = {
       "2330": "台積電",
       "2454": "聯發科",
@@ -363,6 +364,14 @@
       "0056": "元大高股息",
       "00929": "復華台灣科技優息",
       "00878": "國泰永續高股息"
+    };
+    const DEFAULT_EX_DIV_INFO = {
+      "2330": "12/10 除息 7 元（2027/01/07 發放）",
+      "2454": "非除息期・留意法說與營收動態",
+      "0050": "季配／12/18 成分股調整生效",
+      "0056": "10/22 已除息 1.72 元（11/11 已發放）",
+      "00929": "12/17 除息 0.38 元；11月股利 12/14 發放",
+      "00878": "Q4 股利 1.25 元（12/11 發放）"
     };
 
     let records = [];
@@ -406,7 +415,6 @@
     }
 
     function normalizeRecords(raw) {
-      // 1. 陣列或 { records: [...] } 格式
       const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.records) ? raw.records : null);
       if (list) {
         return list
@@ -414,63 +422,80 @@
           .sort((a, b) => String(a.date).localeCompare(String(b.date)));
       }
 
-      // 2. { updated_at, dates, market, stocks } 字典格式
       if (raw && typeof raw === "object" && raw.market && raw.stocks) {
         const dateList = Array.isArray(raw.dates) && raw.dates.length > 0
           ? [...raw.dates]
           : Object.keys(raw.market);
 
-        return dateList
+        const sortedDates = dateList
           .filter(Boolean)
-          .sort((a, b) => String(a).localeCompare(String(b)))
-          .map((date) => {
-            const mDay = raw.market?.[date] || {};
-            const tickers = {};
+          .sort((a, b) => String(a).localeCompare(String(b)));
 
-            Object.entries(raw.stocks || {}).forEach(([code, byDate]) => {
-              const sDay = byDate?.[date];
-              if (!sDay) return;
-              const instLots = sDay.inst_lots ?? null;
-              tickers[code] = {
-                code,
-                name: sDay.name || TICKER_NAMES[code] || "",
-                close: sDay.close ?? null,
-                change: sDay.change ?? null,
-                volume_lots: sDay.volume_lots ?? null,
-                nav: sDay.nav ?? null,
-                ex_div_info: sDay.ex_div_info || "請留意官方公告",
-                institutional_lots: {
-                  foreign_lots: sDay.foreign_lots ?? null,
-                  trust_lots: sDay.trust_lots ?? null,
-                  dealer_lots: sDay.dealer_lots ?? null,
-                  total_lots: instLots
-                }
-              };
-            });
+        return sortedDates.map((date, idx) => {
+          const mDay = raw.market?.[date] || {};
+          const prevDate = idx > 0 ? sortedDates[idx - 1] : null;
+          const mPrev = prevDate ? (raw.market?.[prevDate] || {}) : null;
 
-            return {
-              date,
-              updated_at: raw.updated_at || date,
-              market: {
-                index_close: mDay.close ?? null,
-                index_change: mDay.change ?? null,
-                turnover_100m: mDay.volume != null ? Number(mDay.volume) / 1e8 : null,
-                institutional_100m: {
-                  foreign_100m: mDay.foreign_100m ?? null,
-                  trust_100m: mDay.trust_100m ?? null,
-                  dealer_100m: mDay.dealer_100m ?? null,
-                  total_100m: mDay.inst_net ?? null
-                },
-                margin: {
-                  margin_balance_100m: mDay.margin_balance ?? null,
-                  margin_change_100m: mDay.margin_change ?? null,
-                  short_balance_lots: mDay.short_balance ?? null,
-                  short_change_lots: mDay.short_change ?? null
-                }
-              },
-              tickers
+          const marginBal = mDay.margin_balance ?? null;
+          const prevMarginBal = mPrev?.margin_balance ?? null;
+          const marginChange = mDay.margin_change ?? (
+            marginBal !== null && prevMarginBal !== null && (Number(marginBal) !== 0 || Number(prevMarginBal) !== 0)
+              ? Number((Number(marginBal) - Number(prevMarginBal)).toFixed(2))
+              : null
+          );
+
+          const shortBal = mDay.short_balance ?? null;
+          const prevShortBal = mPrev?.short_balance ?? null;
+          const shortChange = mDay.short_change ?? (
+            shortBal !== null && prevShortBal !== null && (Number(shortBal) !== 0 || Number(prevShortBal) !== 0)
+              ? Math.round(Number(shortBal) - Number(prevShortBal))
+              : null
+          );
+
+          const tickers = {};
+          Object.entries(raw.stocks || {}).forEach(([code, byDate]) => {
+            const sDay = byDate?.[date];
+            if (!sDay) return;
+            tickers[code] = {
+              code,
+              name: sDay.name || TICKER_NAMES[code] || "",
+              close: sDay.close ?? null,
+              change: sDay.change ?? null,
+              volume_lots: sDay.volume_lots ?? null,
+              nav: sDay.nav ?? null,
+              ex_div_info: sDay.ex_div_info || DEFAULT_EX_DIV_INFO[code] || "請留意官方公告",
+              institutional_lots: {
+                foreign_lots: sDay.foreign_lots ?? null,
+                trust_lots: sDay.trust_lots ?? null,
+                dealer_lots: sDay.dealer_lots ?? null,
+                total_lots: sDay.inst_lots ?? null
+              }
             };
           });
+
+          return {
+            date,
+            updated_at: raw.updated_at || date,
+            market: {
+              index_close: mDay.close ?? null,
+              index_change: mDay.change ?? null,
+              turnover_100m: mDay.volume != null ? Number(mDay.volume) / 1e8 : null,
+              institutional_100m: {
+                foreign_100m: mDay.foreign_100m ?? null,
+                trust_100m: mDay.trust_100m ?? null,
+                dealer_100m: mDay.dealer_100m ?? null,
+                total_100m: mDay.inst_net ?? null
+              },
+              margin: {
+                margin_balance_100m: marginBal,
+                margin_change_100m: marginChange,
+                short_balance_lots: shortBal,
+                short_change_lots: shortChange
+              }
+            },
+            tickers
+          };
+        });
       }
 
       return [];
@@ -610,16 +635,21 @@
         return;
       }
       const inst = info.institutional_lots || {};
+      const isEtf = ETF_CODES.has(String(info.code));
       const hasNav = info.nav !== null && info.nav !== undefined && info.nav !== "";
       const premiumPct =
         hasNav && Number(info.nav) !== 0 && info.close !== null && info.close !== undefined
           ? (((Number(info.close) - Number(info.nav)) / Number(info.nav)) * 100)
           : null;
 
+      const navText = hasNav
+        ? fmtNum(info.nav, 2)
+        : (isEtf ? "尚未提供淨值" : "個股無淨值");
+
       list.innerHTML = `
         <li><span>標的</span><strong>${info.code} ${info.name || ""}</strong></li>
         <li><span>收盤價</span><strong>${fmtNum(info.close, Number(info.close) >= 100 ? 0 : 2)}</strong></li>
-        <li><span>收盤淨值</span><strong>${hasNav ? fmtNum(info.nav, 2) : "個股無淨值"}</strong></li>
+        <li><span>收盤淨值</span><strong>${navText}</strong></li>
         <li><span>收盤折溢價</span><strong class="${clsSign(premiumPct)}">${premiumPct !== null ? fmtSigned(premiumPct, 2, "%") : "--"}</strong></li>
         <li><span>成交量</span><strong>${fmtNum(info.volume_lots, 0)} 張</strong></li>
         <li><span>外資買賣超</span><strong class="${clsSign(inst.foreign_lots)}">${fmtSigned(inst.foreign_lots, 0, " 張")}</strong></li>
