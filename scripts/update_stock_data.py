@@ -1,271 +1,314 @@
+from __future__ import annotations
+
+import argparse
 import json
-import os
-from datetime import datetime, timedelta, timezone
+import re
+import time
+from datetime import datetime
 from pathlib import Path
-import pandas as pd
+from typing import Any
 
-# 若你的專案已有 FinMind / twstock 封裝函式，可在此引入
-from FinMind.data import DataLoader
+import requests
 
-TZ_TW = timezone(timedelta(hours=8))
-TARGET_TICKERS = ["2330", "2454", "0050", "0056", "00929", "00878"]
-ETF_TICKERS = {"0050", "0056", "00929", "00878"}
+TARGET_CODES = ["2330", "2454", "0050", "0056", "00929", "00878"]
 
-LOOKBACK_CALENDAR_DAYS = 21  # 往前抓 21 個日曆天，確保涵蓋至少 10 個交易日
-KEEP_TRADING_DAYS = 10       # 儀表板與 data.json 保留最近兩週（10 個交易日）
+TICKER_NAMES = {
+    "2330": "台積電",
+    "2454": "聯發科",
+    "0050": "元大台灣50",
+    "0056": "元大高股息",
+    "00929": "復華台灣科技優息",
+    "00878": "國泰永續高股息",
+}
 
-DATA_JSON_PATH = Path("data.json")
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+}
 
 
-def get_date_range(lookback_days: int = LOOKBACK_CALENDAR_DAYS) -> tuple[str, str]:
-    now_tw = datetime.now(TZ_TW)
-    end_date = now_tw.strftime("%Y-%m-%d")
-    start_date = (now_tw - timedelta(days=lookback_days)).strftime("%Y-%m-%d")
-    return start_date, end_date
-
-
-def load_existing_data(path: Path) -> dict:
-    if not path.exists():
-        return {"updated_at": "", "dates": [], "market": {}, "stocks": {}}
+def _to_float(val: Any) -> float | None:
+    if val is None:
+        return None
+    s = str(val).strip().replace(",", "").replace("+", "")
+    if s in ("", "--", "---", "N/A", "nan", "None"):
+        return None
     try:
-        with path.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-            data.setdefault("dates", [])
-            data.setdefault("market", {})
-            data.setdefault("stocks", {})
-            return data
-    except Exception as exc:
-        print(f"[WARN] 讀取既有 {path} 失敗，改以空白結構重建：{exc}")
-        return {"updated_at": "", "dates": [], "market": {}, "stocks": {}}
+        return float(s)
+    except ValueError:
+        return None
 
 
-def get_taiex_range(dl: DataLoader, start_date: str, end_date: str) -> pd.DataFrame:
-    """抓取加權指數（TAIEX）區間日線"""
-    df = dl.taiwan_stock_daily(
-        stock_id="TAIEX",
-        start_date=start_date,
-        end_date=end_date,
+def _iso_to_yyyymmdd(date_iso: str) -> str:
+    return date_iso.replace("-", "")
+
+
+def _fetch_json(session: requests.Session, url: str, params: dict[str, str], retries: int = 3) -> dict[str, Any]:
+    last_err: Exception | None = None
+    for attempt in range(retries):
+        try:
+            resp = session.get(url, params=params, headers=HEADERS, timeout=30)
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as exc:
+            last_err = exc
+            if attempt < retries - 1:
+                time.sleep(1.0 * (attempt + 1))
+    raise RuntimeError(f"請求失敗 ({url}): {last_err}")
+
+
+def fetch_market_institutional_100m(session: requests.Session, date_iso: str) -> dict[str, float | None]:
+    """
+    抓取上市大盤三大法人買賣超金額（單位：億元）
+    來源：TWSE BFI82U（買賣超金額單位為元，除以 1e8 轉為億元）
+    """
+    payload = _fetch_json(
+        session,
+        "https://www.twse.com.tw/rwd/zh/fund/BFI82U",
+        {"date": _iso_to_yyyymmdd(date_iso), "type": "day", "response": "json"},
     )
-    return df if df is not None else pd.DataFrame()
+    if payload.get("stat") != "OK":
+        return {
+            "foreign_100m": None,
+            "trust_100m": None,
+            "dealer_100m": None,
+            "inst_net": None,
+        }
 
+    foreign_yuan = 0.0
+    trust_yuan = 0.0
+    dealer_yuan = 0.0
+    total_yuan = 0.0
+    found_total = False
 
-def get_institutional_range(dl: DataLoader, stock_id: str, start_date: str, end_date: str) -> pd.DataFrame:
-    """抓取三大法人買賣超區間資料"""
-    df = dl.taiwan_stock_institutional_investors(
-        stock_id=stock_id,
-        start_date=start_date,
-        end_date=end_date,
-    )
-    return df if df is not None else pd.DataFrame()
+    for row in payload.get("data", []):
+        if not row:
+            continue
+        label = str(row[0]).strip()
+        net_val = _to_float(row[-1])
+        if net_val is None:
+            continue
 
+        if "外資" in label or "外陸資" in label:
+            foreign_yuan += net_val
+        elif "投信" in label:
+            trust_yuan += net_val
+        elif "自營商" in label:
+            dealer_yuan += net_val
+        elif "合計" in label:
+            total_yuan = net_val
+            found_total = True
 
-def get_margin_range(dl: DataLoader, stock_id: str, start_date: str, end_date: str) -> pd.DataFrame:
-    """抓取融資融券區間資料"""
-    df = dl.taiwan_stock_margin_purchase_short_sale(
-        stock_id=stock_id,
-        start_date=start_date,
-        end_date=end_date,
-    )
-    return df if df is not None else pd.DataFrame()
-
-
-def get_etf_nav_range(dl: DataLoader, stock_id: str, start_date: str, end_date: str) -> pd.DataFrame:
-    """抓取 ETF 收盤淨值區間資料（依 FinMind 支援之 dataset 調整）"""
-    try:
-        df = dl.get_data(
-            dataset="TaiwanStockETFNetValue",
-            data_id=stock_id,
-            start_date=start_date,
-            end_date=end_date,
-        )
-        return df if df is not None else pd.DataFrame()
-    except Exception as exc:
-        print(f"[WARN] 無法取得 {stock_id} 淨值資料：{exc}")
-        return pd.DataFrame()
-
-
-def calc_institutional_net_lots(df_inst: pd.DataFrame, date_str: str) -> float:
-    """彙總單日三大法人買賣超並轉為「張」（1 張 = 1000 股）"""
-    if df_inst.empty or "date" not in df_inst.columns:
-        return 0.0
-    sub = df_inst[df_inst["date"] == date_str]
-    if sub.empty:
-        return 0.0
-    buy_col = "buy" if "buy" in sub.columns else "Foreign_Investor_buy"
-    sell_col = "sell" if "sell" in sub.columns else "Foreign_Investor_sell"
-    if buy_col in sub.columns and sell_col in sub.columns:
-        net_shares = pd.to_numeric(sub[buy_col], errors="coerce").fillna(0).sum() - pd.to_numeric(
-            sub[sell_col], errors="coerce"
-        ).fillna(0).sum()
-        return round(float(net_shares) / 1000.0, 2)
-    if "net_buy_sell" in sub.columns:
-        return round(float(pd.to_numeric(sub["net_buy_sell"], errors="coerce").fillna(0).sum()) / 1000.0, 2)
-    return 0.0
-
-
-def build_two_week_payload(dl: DataLoader) -> dict:
-    start_date, end_date = get_date_range(LOOKBACK_CALENDAR_DAYS)
-    existing = load_existing_data(DATA_JSON_PATH)
-
-    print(f"[INFO] 查詢區間：{start_date} ~ {end_date}，目標保留最近 {KEEP_TRADING_DAYS} 個交易日")
-
-    # 1. 取得大盤交易日清單（以 TAIEX 有成交／收盤的日期為基準）
-    taiex_df = get_taiex_range(dl, start_date, end_date)
-    fetched_dates = []
-    if not taiex_df.empty and "date" in taiex_df.columns:
-        fetched_dates = sorted(taiex_df["date"].dropna().unique().tolist())
-
-    # 2. 合併既有日期與新抓到日期，排序去重後取最近 KEEP_TRADING_DAYS 個交易日
-    merged_dates = sorted(set(existing.get("dates", [])) | set(fetched_dates))
-    kept_dates = merged_dates[-KEEP_TRADING_DAYS:]
-
-    if not kept_dates:
-        raise RuntimeError("查無任何可用交易日資料，請檢查 API 狀態或日期區間。")
-
-    market_map = dict(existing.get("market", {}))
-    stocks_map = {t: dict(existing.get("stocks", {}).get(t, {})) for t in TARGET_TICKERS}
-
-    # 3. 整理大盤每日資料
-    taiex_by_date = {}
-    if not taiex_df.empty:
-        for _, row in taiex_df.iterrows():
-            d = str(row.get("date", ""))
-            if d:
-                taiex_by_date[d] = row
-
-    for d in kept_dates:
-        row = taiex_by_date.get(d)
-        prev_market = market_map.get(d, {})
-        if row is not None:
-            close_val = float(row.get("close", row.get("收盤指數", prev_market.get("close", 0.0))) or 0.0)
-            change_val = float(row.get("spread", row.get("漲跌點數", prev_market.get("change", 0.0))) or 0.0)
-            vol_val = float(row.get("Trading_Volume", row.get("成交金額", prev_market.get("volume", 0.0))) or 0.0)
-            market_map[d] = {
-                "close": round(close_val, 2),
-                "change": round(change_val, 2),
-                "volume": vol_val,
-                "inst_net": prev_market.get("inst_net", 0.0),
-                "margin_balance": prev_market.get("margin_balance", 0.0),
-                "short_balance": prev_market.get("short_balance", 0.0),
-            }
-        elif d not in market_map:
-            market_map[d] = {
-                "close": 0.0,
-                "change": 0.0,
-                "volume": 0.0,
-                "inst_net": 0.0,
-                "margin_balance": 0.0,
-                "short_balance": 0.0,
-            }
-
-    # 4. 逐檔抓取個股／ETF 區間資料並寫入 kept_dates
-    for ticker in TARGET_TICKERS:
-        price_df = dl.taiwan_stock_daily(
-            stock_id=ticker,
-            start_date=start_date,
-            end_date=end_date,
-        )
-        inst_df = get_institutional_range(dl, ticker, start_date, end_date)
-        margin_df = get_margin_range(dl, ticker, start_date, end_date)
-        nav_df = get_etf_nav_range(dl, ticker, start_date, end_date) if ticker in ETF_TICKERS else pd.DataFrame()
-
-        price_by_date = {}
-        if price_df is not None and not price_df.empty and "date" in price_df.columns:
-            for _, r in price_df.iterrows():
-                price_by_date[str(r["date"])] = r
-
-        nav_by_date = {}
-        if not nav_df.empty and "date" in nav_df.columns:
-            for _, r in nav_df.iterrows():
-                val = r.get("net_value", r.get("nav", None))
-                if val is not None:
-                    nav_by_date[str(r["date"])] = float(val)
-
-        margin_by_date = {}
-        if not margin_df.empty and "date" in margin_df.columns:
-            for _, r in margin_df.iterrows():
-                margin_by_date[str(r["date"])] = r
-
-        for d in kept_dates:
-            prev_item = stocks_map[ticker].get(d, {})
-            r = price_by_date.get(d)
-
-            close_price = float(r["close"]) if r is not None and "close" in r else float(prev_item.get("close", 0.0))
-            change_price = float(r["spread"]) if r is not None and "spread" in r else float(prev_item.get("change", 0.0))
-            volume_lots = (
-                round(float(r["Trading_Volume"]) / 1000.0, 2)
-                if r is not None and "Trading_Volume" in r
-                else float(prev_item.get("volume_lots", 0.0))
-            )
-            inst_lots = calc_institutional_net_lots(inst_df, d) if not inst_df.empty else float(prev_item.get("inst_lots", 0.0))
-
-            m_row = margin_by_date.get(d)
-            margin_bal = (
-                float(m_row.get("MarginPurchaseTodayBalance", m_row.get("margin_balance", prev_item.get("margin_balance", 0.0))) or 0.0)
-                if m_row is not None
-                else float(prev_item.get("margin_balance", 0.0))
-            )
-            short_bal = (
-                float(m_row.get("ShortSaleTodayBalance", m_row.get("short_balance", prev_item.get("short_balance", 0.0))) or 0.0)
-                if m_row is not None
-                else float(prev_item.get("short_balance", 0.0))
-            )
-
-            entry = {
-                "close": round(close_price, 2),
-                "change": round(change_price, 2),
-                "volume_lots": volume_lots,
-                "inst_lots": inst_lots,
-                "margin_balance": margin_bal,
-                "short_balance": short_bal,
-            }
-
-            if ticker in ETF_TICKERS:
-                nav_val = nav_by_date.get(d, prev_item.get("nav"))
-                if nav_val is not None and float(nav_val) > 0 and close_price > 0:
-                    nav_float = round(float(nav_val), 2)
-                    premium_pct = round(((close_price - nav_float) / nav_float) * 100.0, 2)
-                else:
-                    nav_float = prev_item.get("nav")
-                    premium_pct = prev_item.get("premium_rate")
-                entry["nav"] = nav_float
-                entry["premium_rate"] = premium_pct
-
-            stocks_map[ticker][d] = entry
-
-    # 5. 只保留 kept_dates 內的日期鍵，避免歷史過期日期累積膨脹
-    kept_set = set(kept_dates)
-    clean_market = {d: market_map[d] for d in kept_dates if d in market_map}
-    clean_stocks = {
-        ticker: {d: stocks_map[ticker][d] for d in kept_dates if d in stocks_map[ticker]}
-        for ticker in TARGET_TICKERS
-    }
+    if not found_total:
+        total_yuan = foreign_yuan + trust_yuan + dealer_yuan
 
     return {
-        "updated_at": datetime.now(TZ_TW).strftime("%Y-%m-%d %H:%M:%S"),
-        "dates": kept_dates,
-        "market": clean_market,
-        "stocks": clean_stocks,
+        "foreign_100m": round(foreign_yuan / 1e8, 2),
+        "trust_100m": round(trust_yuan / 1e8, 2),
+        "dealer_100m": round(dealer_yuan / 1e8, 2),
+        "inst_net": round(total_yuan / 1e8, 2),
     }
 
 
-def save_json(payload: dict, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(".json.tmp")
-    with tmp_path.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, path)
-    print(f"[INFO] 已更新 {path}，共 {len(payload['dates'])} 個交易日：{payload['dates']}")
+def fetch_market_margin(session: requests.Session, date_iso: str) -> dict[str, float | None]:
+    """
+    抓取上市集中市場融資融券餘額與單日增減
+    來源：TWSE MI_MARGN（融資餘額單位為百萬元 -> 除以 100 轉為億元；融券餘額單位為張）
+    """
+    payload = _fetch_json(
+        session,
+        "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN",
+        {"date": _iso_to_yyyymmdd(date_iso), "selectType": "ALL", "response": "json"},
+    )
+    if payload.get("stat") != "OK":
+        return {
+            "margin_balance": None,
+            "margin_change": None,
+            "short_balance": None,
+            "short_change": None,
+        }
+
+    tables = payload.get("tables") or []
+    summary_rows = tables[0].get("tableRows", []) if tables else payload.get("data", [])
+
+    margin_bal_100m = None
+    margin_chg_100m = None
+    short_bal_lots = None
+    short_chg_lots = None
+
+    for row in summary_rows:
+        cells = row.get("cells") if isinstance(row, dict) else row
+        if not cells or len(cells) < 6:
+            continue
+        item_name = str(cells[0]).strip()
+        if "融資" in item_name and "金額" not in item_name:
+            prev_val = _to_float(cells[4])
+            curr_val = _to_float(cells[5])
+            if curr_val is not None:
+                margin_bal_100m = round(curr_val / 100.0, 2)
+                if prev_val is not None:
+                    margin_chg_100m = round((curr_val - prev_val) / 100.0, 2)
+        elif "融券" in item_name:
+            prev_val = _to_float(cells[4])
+            curr_val = _to_float(cells[5])
+            if curr_val is not None:
+                short_bal_lots = round(curr_val, 0)
+                if prev_val is not None:
+                    short_chg_lots = round(curr_val - prev_val, 0)
+
+    return {
+        "margin_balance": margin_bal_100m,
+        "margin_change": margin_chg_100m,
+        "short_balance": short_bal_lots,
+        "short_change": short_chg_lots,
+    }
+
+
+def fetch_stocks_institutional_lots(
+    session: requests.Session, date_iso: str, codes: list[str]
+) -> dict[str, dict[str, float | None]]:
+    """
+    抓取指定股票/ETF 代號於當日的外資、投信、自營商與合計買賣超（單位：張）
+    來源：TWSE T86（原始單位為股，除以 1000 轉為張）
+    """
+    payload = _fetch_json(
+        session,
+        "https://www.twse.com.tw/rwd/zh/fund/T86",
+        {"date": _iso_to_yyyymmdd(date_iso), "selectType": "ALL", "response": "json"},
+    )
+
+    result: dict[str, dict[str, float | None]] = {
+        code: {
+            "foreign_lots": None,
+            "trust_lots": None,
+            "dealer_lots": None,
+            "inst_lots": None,
+        }
+        for code in codes
+    }
+
+    if payload.get("stat") != "OK":
+        return result
+
+    fields = [str(f).strip() for f in payload.get("fields", [])]
+    target_set = set(codes)
+
+    def find_col(patterns: list[str], fallback_idx: int | None = None) -> int | None:
+        for idx, name in enumerate(fields):
+            if any(re.search(p, name) for p in patterns):
+                return idx
+        return fallback_idx
+
+    idx_code = find_col([r"證券代號"], 0)
+    idx_f1 = find_col([r"外陸資買賣超股數.*不含外資自營商", r"外資及陸資買賣超股數"])
+    idx_f2 = find_col([r"外資自營商買賣超股數"])
+    idx_trust = find_col([r"投信買賣超股數"])
+    idx_d1 = find_col([r"自營商買賣超股數.*自行買賣"])
+    idx_d2 = find_col([r"自營商買賣超股數.*避險"])
+    idx_d_sum = find_col([r"^自營商買賣超股數$"])
+    idx_total = find_col([r"三大法人買賣超股數"], len(fields) - 1 if fields else None)
+
+    for row in payload.get("data", []):
+        if idx_code is None or idx_code >= len(row):
+            continue
+        code = str(row[idx_code]).strip()
+        if code not in target_set:
+            continue
+
+        f1 = _to_float(row[idx_f1]) if idx_f1 is not None and idx_f1 < len(row) else None
+        f2 = _to_float(row[idx_f2]) if idx_f2 is not None and idx_f2 < len(row) else None
+        if f1 is not None or f2 is not None:
+            result[code]["foreign_lots"] = round(((f1 or 0.0) + (f2 or 0.0)) / 1000.0, 2)
+
+        trust_shares = _to_float(row[idx_trust]) if idx_trust is not None and idx_trust < len(row) else None
+        if trust_shares is not None:
+            result[code]["trust_lots"] = round(trust_shares / 1000.0, 2)
+
+        d_sum = _to_float(row[idx_d_sum]) if idx_d_sum is not None and idx_d_sum < len(row) else None
+        if d_sum is not None:
+            dealer_shares = d_sum
+        else:
+            d1 = _to_float(row[idx_d1]) if idx_d1 is not None and idx_d1 < len(row) else None
+            d2 = _to_float(row[idx_d2]) if idx_d2 is not None and idx_d2 < len(row) else None
+            dealer_shares = ((d1 or 0.0) + (d2 or 0.0)) if (d1 is not None or d2 is not None) else None
+
+        if dealer_shares is not None:
+            result[code]["dealer_lots"] = round(dealer_shares / 1000.0, 2)
+
+        total_shares = _to_float(row[idx_total]) if idx_total is not None and idx_total < len(row) else None
+        if total_shares is not None:
+            result[code]["inst_lots"] = round(total_shares / 1000.0, 2)
+
+    return result
+
+
+def update_data_file(
+    data_path: Path,
+    codes: list[str] = TARGET_CODES,
+    max_days: int | None = 14,
+) -> dict[str, Any]:
+    if data_path.exists():
+        raw = json.loads(data_path.read_text(encoding="utf-8"))
+    else:
+        raw = {"updated_at": "", "dates": [], "market": {}, "stocks": {}}
+
+    all_dates = sorted(set(raw.get("dates") or []) | set((raw.get("market") or {}).keys()))
+    raw["dates"] = all_dates
+    raw.setdefault("market", {})
+    raw.setdefault("stocks", {})
+
+    target_dates = all_dates if max_days is None else all_dates[-max_days:]
+
+    with requests.Session() as session:
+        for date_iso in target_dates:
+            m_entry = raw["market"].setdefault(date_iso, {})
+
+            inst_mkt = fetch_market_institutional_100m(session, date_iso)
+            time.sleep(0.4)
+            margin_mkt = fetch_market_margin(session, date_iso)
+            time.sleep(0.4)
+            stock_inst_map = fetch_stocks_institutional_lots(session, date_iso, codes)
+            time.sleep(0.4)
+
+            if inst_mkt["inst_net"] is not None:
+                m_entry["foreign_100m"] = inst_mkt["foreign_100m"]
+                m_entry["trust_100m"] = inst_mkt["trust_100m"]
+                m_entry["dealer_100m"] = inst_mkt["dealer_100m"]
+                m_entry["inst_net"] = inst_mkt["inst_net"]
+
+            if margin_mkt["margin_balance"] is not None:
+                m_entry["margin_balance"] = margin_mkt["margin_balance"]
+                m_entry["margin_change"] = margin_mkt["margin_change"]
+            if margin_mkt["short_balance"] is not None:
+                m_entry["short_balance"] = margin_mkt["short_balance"]
+                m_entry["short_change"] = margin_mkt["short_change"]
+
+            for code in codes:
+                s_by_date = raw["stocks"].setdefault(code, {})
+                s_entry = s_by_date.setdefault(date_iso, {})
+                if "name" not in s_entry and code in TICKER_NAMES:
+                    s_entry["name"] = TICKER_NAMES[code]
+                s_inst = stock_inst_map.get(code, {})
+                for field in ("foreign_lots", "trust_lots", "dealer_lots", "inst_lots"):
+                    if s_inst.get(field) is not None:
+                        s_entry[field] = s_inst[field]
+
+    raw["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    data_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return raw
 
 
 def main() -> None:
-    dl = DataLoader()
-    token = os.getenv("FINMIND_TOKEN", "").strip()
-    if token:
-        dl.login_by_token(api_token=token)
+    parser = argparse.ArgumentParser(description="更新台股盤後大盤與個股籌碼至 data.json")
+    parser.add_argument("--days", type=int, default=14, help="更新最近 N 個交易日（預設 14）")
+    parser.add_argument("--all", action="store_true", help="更新全部日期")
+    args = parser.parse_args()
 
-    payload = build_two_week_payload(dl)
-    save_json(payload, DATA_JSON_PATH)
+    data_path = Path(__file__).resolve().parent.parent / "data.json"
+    update_data_file(data_path, TARGET_CODES, max_days=None if args.all else args.days)
+    print(f"完成更新: {data_path}")
 
 
 if __name__ == "__main__":
