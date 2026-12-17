@@ -34,6 +34,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data.json
+          git commit -m "chore: update post-market stock data"
+          git pull --rebase origin main
+          git push origin main
           if git diff --staged --quiet; then
             echo "No data changes to commit."
           else
