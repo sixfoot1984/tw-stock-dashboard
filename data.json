@@ -1,7 +1,6 @@
 {
-  "updated_at": "2026-12-17 06:37:06",
+  "updated_at": "2026-12-18 02:34:52",
   "dates": [
-    "2026-12-03",
     "2026-12-04",
     "2026-12-07",
     "2026-12-08",
@@ -10,17 +9,10 @@
     "2026-12-11",
     "2026-12-14",
     "2026-12-15",
-    "2026-12-16"
+    "2026-12-16",
+    "2026-12-17"
   ],
   "market": {
-    "2026-12-03": {
-      "close": 42043.09,
-      "change": 791.08,
-      "volume": 10118164570.0,
-      "inst_net": 0.0,
-      "margin_balance": 0.0,
-      "short_balance": 0.0
-    },
     "2026-12-04": {
       "close": 40963.46,
       "change": -1079.63,
@@ -92,18 +84,18 @@
       "inst_net": 0.0,
       "margin_balance": 0.0,
       "short_balance": 0.0
+    },
+    "2026-12-17": {
+      "close": 38267.23,
+      "change": 1400.71,
+      "volume": 10547114614.0,
+      "inst_net": 0.0,
+      "margin_balance": 0.0,
+      "short_balance": 0.0
     }
   },
   "stocks": {
     "2330": {
-      "2026-12-03": {
-        "close": 2315.0,
-        "change": 5.0,
-        "volume_lots": 25137.28,
-        "inst_lots": -1041.31,
-        "margin_balance": 26415.0,
-        "short_balance": 19.0
-      },
       "2026-12-04": {
         "close": 2260.0,
         "change": -55.0,
@@ -175,17 +167,17 @@
         "inst_lots": -113.2,
         "margin_balance": 28639.0,
         "short_balance": 10.0
+      },
+      "2026-12-17": {
+        "close": 2090.0,
+        "change": 70.0,
+        "volume_lots": 34041.69,
+        "inst_lots": 425.83,
+        "margin_balance": 28596.0,
+        "short_balance": 5.0
       }
     },
     "2454": {
-      "2026-12-03": {
-        "close": 3995.0,
-        "change": 70.0,
-        "volume_lots": 8919.67,
-        "inst_lots": 294.3,
-        "margin_balance": 11138.0,
-        "short_balance": 38.0
-      },
       "2026-12-04": {
         "close": 3850.0,
         "change": -145.0,
@@ -257,19 +249,17 @@
         "inst_lots": 735.24,
         "margin_balance": 11016.0,
         "short_balance": 24.0
+      },
+      "2026-12-17": {
+        "close": 3610.0,
+        "change": 100.0,
+        "volume_lots": 10493.77,
+        "inst_lots": 1006.77,
+        "margin_balance": 11110.0,
+        "short_balance": 23.0
       }
     },
     "0050": {
-      "2026-12-03": {
-        "close": 99.2,
-        "change": 1.9,
-        "volume_lots": 94145.21,
-        "inst_lots": 29151.89,
-        "margin_balance": 43119.0,
-        "short_balance": 760.0,
-        "nav": null,
-        "premium_rate": null
-      },
       "2026-12-04": {
         "close": 96.4,
         "change": -2.8,
@@ -359,19 +349,19 @@
         "short_balance": 705.0,
         "nav": null,
         "premium_rate": null
+      },
+      "2026-12-17": {
+        "close": 89.95,
+        "change": 3.45,
+        "volume_lots": 126605.27,
+        "inst_lots": 20719.26,
+        "margin_balance": 55861.0,
+        "short_balance": 645.0,
+        "nav": null,
+        "premium_rate": null
       }
     },
     "0056": {
-      "2026-12-03": {
-        "close": 48.99,
-        "change": 0.97,
-        "volume_lots": 21722.45,
-        "inst_lots": 354.36,
-        "margin_balance": 9131.0,
-        "short_balance": 47.0,
-        "nav": null,
-        "premium_rate": null
-      },
       "2026-12-04": {
         "close": 48.22,
         "change": -0.77,
@@ -461,19 +451,19 @@
         "short_balance": 225.0,
         "nav": null,
         "premium_rate": null
+      },
+      "2026-12-17": {
+        "close": 45.31,
+        "change": 1.14,
+        "volume_lots": 37345.1,
+        "inst_lots": -3216.63,
+        "margin_balance": 9880.0,
+        "short_balance": 67.0,
+        "nav": null,
+        "premium_rate": null
       }
     },
     "00929": {
-      "2026-12-03": {
-        "close": 23.86,
-        "change": 0.49,
-        "volume_lots": 18640.18,
-        "inst_lots": -2298.74,
-        "margin_balance": 15760.0,
-        "short_balance": 65.0,
-        "nav": null,
-        "premium_rate": null
-      },
       "2026-12-04": {
         "close": 23.41,
         "change": -0.45,
@@ -563,19 +553,19 @@
         "short_balance": 0.0,
         "nav": null,
         "premium_rate": null
+      },
+      "2026-12-17": {
+        "close": 22.56,
+        "change": 0.0,
+        "volume_lots": 28598.04,
+        "inst_lots": 8217.93,
+        "margin_balance": 17556.0,
+        "short_balance": 16.0,
+        "nav": null,
+        "premium_rate": null
       }
     },
     "00878": {
-      "2026-12-03": {
-        "close": 29.77,
-        "change": 0.23,
-        "volume_lots": 30793.05,
-        "inst_lots": -8984.17,
-        "margin_balance": 12632.0,
-        "short_balance": 104.0,
-        "nav": null,
-        "premium_rate": null
-      },
       "2026-12-04": {
         "close": 29.26,
         "change": -0.51,
@@ -663,6 +653,16 @@
         "inst_lots": -16961.14,
         "margin_balance": 12882.0,
         "short_balance": 186.0,
+        "nav": null,
+        "premium_rate": null
+      },
+      "2026-12-17": {
+        "close": 27.73,
+        "change": 0.5,
+        "volume_lots": 35601.53,
+        "inst_lots": -10649.66,
+        "margin_balance": 12915.0,
+        "short_balance": 36.0,
         "nav": null,
         "premium_rate": null
       }
