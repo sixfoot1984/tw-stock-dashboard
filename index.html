@@ -356,6 +356,15 @@
     ];
 
     const TICKER_ORDER = ["2330", "2454", "0050", "0056", "00929", "00878"];
+    const TICKER_NAMES = {
+      "2330": "台積電",
+      "2454": "聯發科",
+      "0050": "元大台灣50",
+      "0056": "元大高股息",
+      "00929": "復華台灣科技優息",
+      "00878": "國泰永續高股息"
+    };
+
     let records = [];
     let selectedDate = null;
     let selectedTicker = "2330";
@@ -397,10 +406,74 @@
     }
 
     function normalizeRecords(raw) {
-      const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.records) ? raw.records : []);
-      return list
-        .filter((item) => item && item.date)
-        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      // 1. 陣列或 { records: [...] } 格式
+      const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.records) ? raw.records : null);
+      if (list) {
+        return list
+          .filter((item) => item && item.date)
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      }
+
+      // 2. { updated_at, dates, market, stocks } 字典格式
+      if (raw && typeof raw === "object" && raw.market && raw.stocks) {
+        const dateList = Array.isArray(raw.dates) && raw.dates.length > 0
+          ? [...raw.dates]
+          : Object.keys(raw.market);
+
+        return dateList
+          .filter(Boolean)
+          .sort((a, b) => String(a).localeCompare(String(b)))
+          .map((date) => {
+            const mDay = raw.market?.[date] || {};
+            const tickers = {};
+
+            Object.entries(raw.stocks || {}).forEach(([code, byDate]) => {
+              const sDay = byDate?.[date];
+              if (!sDay) return;
+              const instLots = sDay.inst_lots ?? null;
+              tickers[code] = {
+                code,
+                name: sDay.name || TICKER_NAMES[code] || "",
+                close: sDay.close ?? null,
+                change: sDay.change ?? null,
+                volume_lots: sDay.volume_lots ?? null,
+                nav: sDay.nav ?? null,
+                ex_div_info: sDay.ex_div_info || "請留意官方公告",
+                institutional_lots: {
+                  foreign_lots: sDay.foreign_lots ?? null,
+                  trust_lots: sDay.trust_lots ?? null,
+                  dealer_lots: sDay.dealer_lots ?? null,
+                  total_lots: instLots
+                }
+              };
+            });
+
+            return {
+              date,
+              updated_at: raw.updated_at || date,
+              market: {
+                index_close: mDay.close ?? null,
+                index_change: mDay.change ?? null,
+                turnover_100m: mDay.volume != null ? Number(mDay.volume) / 1e8 : null,
+                institutional_100m: {
+                  foreign_100m: mDay.foreign_100m ?? null,
+                  trust_100m: mDay.trust_100m ?? null,
+                  dealer_100m: mDay.dealer_100m ?? null,
+                  total_100m: mDay.inst_net ?? null
+                },
+                margin: {
+                  margin_balance_100m: mDay.margin_balance ?? null,
+                  margin_change_100m: mDay.margin_change ?? null,
+                  short_balance_lots: mDay.short_balance ?? null,
+                  short_change_lots: mDay.short_change ?? null
+                }
+              },
+              tickers
+            };
+          });
+      }
+
+      return [];
     }
 
     async function loadStockData() {
