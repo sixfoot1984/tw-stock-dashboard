@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18 02:34:52",
+  "updated_at": "2026-12-18 18:17:32",
   "dates": [
     "2026-12-04",
     "2026-12-07",
@@ -17,81 +17,111 @@
       "close": 40963.46,
       "change": -1079.63,
       "volume": 10774189769.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-07": {
       "close": 38886.28,
       "change": -2077.18,
       "volume": 11237020272.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-08": {
       "close": 38976.81,
       "change": 90.53,
       "volume": 8514500954.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-09": {
       "close": 38633.29,
       "change": -343.52,
       "volume": 7971122218.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-10": {
       "close": 38880.12,
       "change": 246.83,
       "volume": 8016369908.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-11": {
       "close": 36814.39,
       "change": -2065.73,
       "volume": 11750564814.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-14": {
       "close": 37028.17,
       "change": 213.78,
       "volume": 8860997316.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-15": {
       "close": 36102.06,
       "change": -926.11,
       "volume": 9531846684.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-16": {
       "close": 36866.52,
       "change": 764.46,
       "volume": 14726584662.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     },
     "2026-12-17": {
       "close": 38267.23,
       "change": 1400.71,
       "volume": 10547114614.0,
-      "inst_net": 0.0,
+      "inst_net": 214.7,
       "margin_balance": 0.0,
-      "short_balance": 0.0
+      "short_balance": 0.0,
+      "foreign_100m": 207.71,
+      "trust_100m": -10.82,
+      "dealer_100m": 17.81
     }
   },
   "stocks": {
@@ -102,7 +132,11 @@
         "volume_lots": 29037.81,
         "inst_lots": -7818.93,
         "margin_balance": 26601.0,
-        "short_balance": 0.0
+        "short_balance": 0.0,
+        "name": "台積電",
+        "foreign_lots": -6848.02,
+        "trust_lots": -336.64,
+        "dealer_lots": -634.28
       },
       "2026-12-07": {
         "close": 2140.0,
@@ -110,7 +144,11 @@
         "volume_lots": 34631.9,
         "inst_lots": -6105.51,
         "margin_balance": 27059.0,
-        "short_balance": 0.0
+        "short_balance": 0.0,
+        "name": "台積電",
+        "foreign_lots": -3972.14,
+        "trust_lots": -3044.17,
+        "dealer_lots": 910.81
       },
       "2026-12-08": {
         "close": 2130.0,
@@ -118,7 +156,11 @@
         "volume_lots": 39129.0,
         "inst_lots": -10599.38,
         "margin_balance": 27218.0,
-        "short_balance": 0.0
+        "short_balance": 0.0,
+        "name": "台積電",
+        "foreign_lots": -11326.0,
+        "trust_lots": -184.42,
+        "dealer_lots": 911.03
       },
       "2026-12-09": {
         "close": 2120.0,
@@ -126,7 +168,11 @@
         "volume_lots": 30235.68,
         "inst_lots": -3531.16,
         "margin_balance": 27108.0,
-        "short_balance": 0.0
+        "short_balance": 0.0,
+        "name": "台積電",
+        "foreign_lots": -3792.68,
+        "trust_lots": 151.15,
+        "dealer_lots": 110.37
       },
       "2026-12-10": {
         "close": 2110.0,
@@ -134,7 +180,11 @@
         "volume_lots": 28217.38,
         "inst_lots": -5112.74,
         "margin_balance": 27669.0,
-        "short_balance": 3.0
+        "short_balance": 3.0,
+        "name": "台積電",
+        "foreign_lots": -4966.68,
+        "trust_lots": -391.12,
+        "dealer_lots": 245.06
       },
       "2026-12-11": {
         "close": 2010.0,
@@ -142,7 +192,11 @@
         "volume_lots": 39832.88,
         "inst_lots": -7291.63,
         "margin_balance": 27298.0,
-        "short_balance": 2.0
+        "short_balance": 2.0,
+        "name": "台積電",
+        "foreign_lots": -7111.15,
+        "trust_lots": 69.98,
+        "dealer_lots": -250.46
       },
       "2026-12-14": {
         "close": 2050.0,
@@ -150,7 +204,11 @@
         "volume_lots": 29130.87,
         "inst_lots": 3287.78,
         "margin_balance": 27303.0,
-        "short_balance": 32.0
+        "short_balance": 32.0,
+        "name": "台積電",
+        "foreign_lots": 2186.03,
+        "trust_lots": -232.8,
+        "dealer_lots": 1334.54
       },
       "2026-12-15": {
         "close": 2000.0,
@@ -158,7 +216,11 @@
         "volume_lots": 36160.51,
         "inst_lots": -8858.11,
         "margin_balance": 28243.0,
-        "short_balance": 29.0
+        "short_balance": 29.0,
+        "name": "台積電",
+        "foreign_lots": -9501.81,
+        "trust_lots": -1110.87,
+        "dealer_lots": 1754.58
       },
       "2026-12-16": {
         "close": 2020.0,
@@ -166,7 +228,11 @@
         "volume_lots": 41136.71,
         "inst_lots": -113.2,
         "margin_balance": 28639.0,
-        "short_balance": 10.0
+        "short_balance": 10.0,
+        "name": "台積電",
+        "foreign_lots": -3229.66,
+        "trust_lots": 493.11,
+        "dealer_lots": 2623.35
       },
       "2026-12-17": {
         "close": 2090.0,
@@ -174,7 +240,11 @@
         "volume_lots": 34041.69,
         "inst_lots": 425.83,
         "margin_balance": 28596.0,
-        "short_balance": 5.0
+        "short_balance": 5.0,
+        "name": "台積電",
+        "foreign_lots": -837.08,
+        "trust_lots": 480.51,
+        "dealer_lots": 782.4
       }
     },
     "2454": {
@@ -184,7 +254,11 @@
         "volume_lots": 11881.53,
         "inst_lots": -1156.27,
         "margin_balance": 11142.0,
-        "short_balance": 38.0
+        "short_balance": 38.0,
+        "name": "聯發科",
+        "foreign_lots": -851.64,
+        "trust_lots": -221.97,
+        "dealer_lots": -82.66
       },
       "2026-12-07": {
         "close": 3725.0,
@@ -192,7 +266,11 @@
         "volume_lots": 9914.08,
         "inst_lots": 544.45,
         "margin_balance": 10702.0,
-        "short_balance": 35.0
+        "short_balance": 35.0,
+        "name": "聯發科",
+        "foreign_lots": 601.96,
+        "trust_lots": -34.5,
+        "dealer_lots": -23.01
       },
       "2026-12-08": {
         "close": 3775.0,
@@ -200,7 +278,11 @@
         "volume_lots": 8641.26,
         "inst_lots": -369.65,
         "margin_balance": 10927.0,
-        "short_balance": 42.0
+        "short_balance": 42.0,
+        "name": "聯發科",
+        "foreign_lots": -543.08,
+        "trust_lots": 63.54,
+        "dealer_lots": 109.89
       },
       "2026-12-09": {
         "close": 3605.0,
@@ -208,7 +290,11 @@
         "volume_lots": 8146.74,
         "inst_lots": -2091.99,
         "margin_balance": 11121.0,
-        "short_balance": 36.0
+        "short_balance": 36.0,
+        "name": "聯發科",
+        "foreign_lots": -1253.03,
+        "trust_lots": -819.07,
+        "dealer_lots": -19.89
       },
       "2026-12-10": {
         "close": 3795.0,
@@ -216,7 +302,11 @@
         "volume_lots": 6572.52,
         "inst_lots": 1594.42,
         "margin_balance": 11108.0,
-        "short_balance": 49.0
+        "short_balance": 49.0,
+        "name": "聯發科",
+        "foreign_lots": 1491.13,
+        "trust_lots": 8.37,
+        "dealer_lots": 94.92
       },
       "2026-12-11": {
         "close": 3485.0,
@@ -224,7 +314,11 @@
         "volume_lots": 10185.42,
         "inst_lots": -2177.62,
         "margin_balance": 11078.0,
-        "short_balance": 34.0
+        "short_balance": 34.0,
+        "name": "聯發科",
+        "foreign_lots": -1551.3,
+        "trust_lots": -430.16,
+        "dealer_lots": -196.16
       },
       "2026-12-14": {
         "close": 3450.0,
@@ -232,7 +326,11 @@
         "volume_lots": 8988.11,
         "inst_lots": -5.19,
         "margin_balance": 11028.0,
-        "short_balance": 32.0
+        "short_balance": 32.0,
+        "name": "聯發科",
+        "foreign_lots": 214.51,
+        "trust_lots": -595.0,
+        "dealer_lots": 375.29
       },
       "2026-12-15": {
         "close": 3355.0,
@@ -240,7 +338,11 @@
         "volume_lots": 7614.74,
         "inst_lots": -440.81,
         "margin_balance": 10965.0,
-        "short_balance": 27.0
+        "short_balance": 27.0,
+        "name": "聯發科",
+        "foreign_lots": -5.49,
+        "trust_lots": -704.31,
+        "dealer_lots": 268.98
       },
       "2026-12-16": {
         "close": 3510.0,
@@ -248,7 +350,11 @@
         "volume_lots": 13228.68,
         "inst_lots": 735.24,
         "margin_balance": 11016.0,
-        "short_balance": 24.0
+        "short_balance": 24.0,
+        "name": "聯發科",
+        "foreign_lots": 380.6,
+        "trust_lots": 79.06,
+        "dealer_lots": 275.57
       },
       "2026-12-17": {
         "close": 3610.0,
@@ -256,7 +362,11 @@
         "volume_lots": 10493.77,
         "inst_lots": 1006.77,
         "margin_balance": 11110.0,
-        "short_balance": 23.0
+        "short_balance": 23.0,
+        "name": "聯發科",
+        "foreign_lots": 1550.06,
+        "trust_lots": -559.7,
+        "dealer_lots": 16.41
       }
     },
     "0050": {
@@ -268,7 +378,11 @@
         "margin_balance": 42323.0,
         "short_balance": 792.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": -14956.46,
+        "trust_lots": 200.0,
+        "dealer_lots": -9870.1
       },
       "2026-12-07": {
         "close": 91.65,
@@ -278,7 +392,11 @@
         "margin_balance": 43522.0,
         "short_balance": 720.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": -56982.37,
+        "trust_lots": 3100.0,
+        "dealer_lots": -35975.3
       },
       "2026-12-08": {
         "close": 91.3,
@@ -288,7 +406,11 @@
         "margin_balance": 44659.0,
         "short_balance": 678.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": -21569.56,
+        "trust_lots": 1600.0,
+        "dealer_lots": -32987.18
       },
       "2026-12-09": {
         "close": 90.45,
@@ -298,7 +420,11 @@
         "margin_balance": 45363.0,
         "short_balance": 696.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": -22495.67,
+        "trust_lots": 340.0,
+        "dealer_lots": -22660.79
       },
       "2026-12-10": {
         "close": 91.1,
@@ -308,7 +434,11 @@
         "margin_balance": 47060.0,
         "short_balance": 747.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": -18499.95,
+        "trust_lots": 1100.0,
+        "dealer_lots": -5803.68
       },
       "2026-12-11": {
         "close": 86.15,
@@ -318,7 +448,11 @@
         "margin_balance": 49946.0,
         "short_balance": 941.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": -149786.38,
+        "trust_lots": 693.0,
+        "dealer_lots": -107868.05
       },
       "2026-12-14": {
         "close": 87.05,
@@ -328,7 +462,11 @@
         "margin_balance": 49123.0,
         "short_balance": 790.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": 5813.2,
+        "trust_lots": 6770.0,
+        "dealer_lots": -13169.02
       },
       "2026-12-15": {
         "close": 85.0,
@@ -338,7 +476,11 @@
         "margin_balance": 52595.0,
         "short_balance": 722.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": -40505.63,
+        "trust_lots": -110.0,
+        "dealer_lots": -61441.72
       },
       "2026-12-16": {
         "close": 86.5,
@@ -348,7 +490,11 @@
         "margin_balance": 56154.0,
         "short_balance": 705.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": -21682.15,
+        "trust_lots": 4190.27,
+        "dealer_lots": -45524.81
       },
       "2026-12-17": {
         "close": 89.95,
@@ -358,7 +504,11 @@
         "margin_balance": 55861.0,
         "short_balance": 645.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大台灣50",
+        "foreign_lots": 8559.98,
+        "trust_lots": 2760.0,
+        "dealer_lots": 9399.27
       }
     },
     "0056": {
@@ -370,7 +520,11 @@
         "margin_balance": 9020.0,
         "short_balance": 42.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": -4114.74,
+        "trust_lots": 1887.0,
+        "dealer_lots": -5841.27
       },
       "2026-12-07": {
         "close": 46.57,
@@ -380,7 +534,11 @@
         "margin_balance": 9116.0,
         "short_balance": 84.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": -1759.38,
+        "trust_lots": 1180.0,
+        "dealer_lots": -34276.06
       },
       "2026-12-08": {
         "close": 46.5,
@@ -390,7 +548,11 @@
         "margin_balance": 9171.0,
         "short_balance": 180.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": 7800.0,
+        "trust_lots": -11850.0,
+        "dealer_lots": -11999.17
       },
       "2026-12-09": {
         "close": 46.25,
@@ -400,7 +562,11 @@
         "margin_balance": 9155.0,
         "short_balance": 226.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": -5851.87,
+        "trust_lots": 2163.0,
+        "dealer_lots": -7387.1
       },
       "2026-12-10": {
         "close": 46.84,
@@ -410,7 +576,11 @@
         "margin_balance": 9090.0,
         "short_balance": 235.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": -3340.91,
+        "trust_lots": 0.0,
+        "dealer_lots": -2886.43
       },
       "2026-12-11": {
         "close": 45.0,
@@ -420,7 +590,11 @@
         "margin_balance": 9251.0,
         "short_balance": 185.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": -6042.04,
+        "trust_lots": 0.0,
+        "dealer_lots": -61199.85
       },
       "2026-12-14": {
         "close": 44.52,
@@ -430,7 +604,11 @@
         "margin_balance": 9418.0,
         "short_balance": 149.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": -4464.64,
+        "trust_lots": 248.0,
+        "dealer_lots": -27658.09
       },
       "2026-12-15": {
         "close": 43.3,
@@ -440,7 +618,11 @@
         "margin_balance": 9767.0,
         "short_balance": 240.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": 152.97,
+        "trust_lots": 2635.0,
+        "dealer_lots": -42986.32
       },
       "2026-12-16": {
         "close": 44.17,
@@ -450,7 +632,11 @@
         "margin_balance": 9849.0,
         "short_balance": 225.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": -1027.75,
+        "trust_lots": 1538.0,
+        "dealer_lots": -21204.95
       },
       "2026-12-17": {
         "close": 45.31,
@@ -460,7 +646,11 @@
         "margin_balance": 9880.0,
         "short_balance": 67.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "元大高股息",
+        "foreign_lots": 4352.95,
+        "trust_lots": 0.0,
+        "dealer_lots": -7569.59
       }
     },
     "00929": {
@@ -472,7 +662,11 @@
         "margin_balance": 15890.0,
         "short_balance": 68.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": -2009.87,
+        "trust_lots": 0.0,
+        "dealer_lots": -22941.01
       },
       "2026-12-07": {
         "close": 22.53,
@@ -482,7 +676,11 @@
         "margin_balance": 16120.0,
         "short_balance": 38.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": 237.02,
+        "trust_lots": 0.0,
+        "dealer_lots": -18712.24
       },
       "2026-12-08": {
         "close": 23.07,
@@ -492,7 +690,11 @@
         "margin_balance": 16125.0,
         "short_balance": 102.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": 2000.16,
+        "trust_lots": 0.0,
+        "dealer_lots": -5630.15
       },
       "2026-12-09": {
         "close": 22.93,
@@ -502,7 +704,11 @@
         "margin_balance": 16268.0,
         "short_balance": 49.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": -1590.85,
+        "trust_lots": 0.0,
+        "dealer_lots": -9888.73
       },
       "2026-12-10": {
         "close": 23.19,
@@ -512,7 +718,11 @@
         "margin_balance": 16621.0,
         "short_balance": 48.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": -1325.6,
+        "trust_lots": 0.0,
+        "dealer_lots": -8723.84
       },
       "2026-12-11": {
         "close": 22.13,
@@ -522,7 +732,11 @@
         "margin_balance": 16822.0,
         "short_balance": 1.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": -1580.28,
+        "trust_lots": 0.0,
+        "dealer_lots": -41238.4
       },
       "2026-12-14": {
         "close": 22.1,
@@ -532,7 +746,11 @@
         "margin_balance": 17057.0,
         "short_balance": 0.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": 4003.16,
+        "trust_lots": 0.0,
+        "dealer_lots": -20773.69
       },
       "2026-12-15": {
         "close": 21.68,
@@ -542,7 +760,11 @@
         "margin_balance": 17174.0,
         "short_balance": 0.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": -987.57,
+        "trust_lots": 0.0,
+        "dealer_lots": -24765.4
       },
       "2026-12-16": {
         "close": 22.42,
@@ -552,7 +774,11 @@
         "margin_balance": 19585.0,
         "short_balance": 0.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": -1352.27,
+        "trust_lots": 0.0,
+        "dealer_lots": -20114.01
       },
       "2026-12-17": {
         "close": 22.56,
@@ -562,7 +788,11 @@
         "margin_balance": 17556.0,
         "short_balance": 16.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "復華台灣科技優息",
+        "foreign_lots": 6585.15,
+        "trust_lots": 0.0,
+        "dealer_lots": 1632.78
       }
     },
     "00878": {
@@ -574,7 +804,11 @@
         "margin_balance": 12583.0,
         "short_balance": 104.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": -5735.12,
+        "trust_lots": 0.0,
+        "dealer_lots": -16534.78
       },
       "2026-12-07": {
         "close": 28.38,
@@ -584,7 +818,11 @@
         "margin_balance": 12366.0,
         "short_balance": 98.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": 522.58,
+        "trust_lots": 0.0,
+        "dealer_lots": -39526.11
       },
       "2026-12-08": {
         "close": 28.5,
@@ -594,7 +832,11 @@
         "margin_balance": 12318.0,
         "short_balance": 132.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": 2421.75,
+        "trust_lots": 0.0,
+        "dealer_lots": -17694.23
       },
       "2026-12-09": {
         "close": 28.2,
@@ -604,7 +846,11 @@
         "margin_balance": 12367.0,
         "short_balance": 133.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": -563.76,
+        "trust_lots": 0.0,
+        "dealer_lots": -21731.88
       },
       "2026-12-10": {
         "close": 28.45,
@@ -614,7 +860,11 @@
         "margin_balance": 12888.0,
         "short_balance": 133.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": 541.17,
+        "trust_lots": 0.0,
+        "dealer_lots": -11532.83
       },
       "2026-12-11": {
         "close": 27.5,
@@ -624,7 +874,11 @@
         "margin_balance": 12491.0,
         "short_balance": 228.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": -644.88,
+        "trust_lots": 0.0,
+        "dealer_lots": -92088.36
       },
       "2026-12-14": {
         "close": 27.47,
@@ -634,7 +888,11 @@
         "margin_balance": 12620.0,
         "short_balance": 195.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": -336.77,
+        "trust_lots": 0.0,
+        "dealer_lots": -25319.85
       },
       "2026-12-15": {
         "close": 26.79,
@@ -644,7 +902,11 @@
         "margin_balance": 12807.0,
         "short_balance": 196.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": 606.96,
+        "trust_lots": 0.0,
+        "dealer_lots": -71368.4
       },
       "2026-12-16": {
         "close": 27.23,
@@ -654,7 +916,11 @@
         "margin_balance": 12882.0,
         "short_balance": 186.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": -1530.63,
+        "trust_lots": 0.0,
+        "dealer_lots": -15430.51
       },
       "2026-12-17": {
         "close": 27.73,
@@ -664,7 +930,11 @@
         "margin_balance": 12915.0,
         "short_balance": 36.0,
         "nav": null,
-        "premium_rate": null
+        "premium_rate": null,
+        "name": "國泰永續高股息",
+        "foreign_lots": 826.72,
+        "trust_lots": 0.0,
+        "dealer_lots": -11476.38
       }
     }
   }
