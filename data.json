@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-21 21:48:34",
+  "updated_at": "2026-12-22 20:00:41",
   "dates": [
     "2026-12-04",
     "2026-12-07",
@@ -17,111 +17,111 @@
       "close": 40963.46,
       "change": -1079.63,
       "volume": 10774189769.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-07": {
       "close": 38886.28,
       "change": -2077.18,
       "volume": 11237020272.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-08": {
       "close": 38976.81,
       "change": 90.53,
       "volume": 8514500954.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-09": {
       "close": 38633.29,
       "change": -343.52,
       "volume": 7971122218.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-10": {
       "close": 38880.12,
       "change": 246.83,
       "volume": 8016369908.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-11": {
       "close": 36814.39,
       "change": -2065.73,
       "volume": 11750564814.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-14": {
       "close": 37028.17,
       "change": 213.78,
       "volume": 8860997316.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-15": {
       "close": 36102.06,
       "change": -926.11,
       "volume": 9531846684.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-16": {
       "close": 36866.52,
       "change": 764.46,
       "volume": 14726584662.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     },
     "2026-12-17": {
       "close": 38267.23,
       "change": 1400.71,
       "volume": 10547114614.0,
-      "inst_net": 645.21,
+      "inst_net": -178.59,
       "margin_balance": 0.0,
       "short_balance": 0.0,
-      "foreign_100m": 505.59,
-      "trust_100m": 41.8,
-      "dealer_100m": 97.82
+      "foreign_100m": -158.11,
+      "trust_100m": -20.6,
+      "dealer_100m": 0.12
     }
   },
   "stocks": {
